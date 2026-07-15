@@ -146,6 +146,139 @@ def evenOddEquiv (N : ℕ) : Fin N × Fin 2 ≃ Fin (2 * N) where
     intro m
     ext <;> simp <;> omega
 
+private lemma adjacentCov_eq_fin (X : DiscretePath q (N + 1)) (i j : Fin q) :
+    adjacentCov X i j = ∑ k : Fin N, X.incr k.castSucc i * X.incr k.succ j := by
+  rw [adjacentCov, Finset.sum_range_succ,
+      incrN_of_ge X (le_refl (N + 1)) j, mul_zero, add_zero,
+      ← Fin.sum_univ_eq_sum_range (fun k => X.incrN k i * X.incrN (k + 1) j) N]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  have hk : (k : ℕ) < N := k.isLt
+  rw [incrN_of_lt X (by omega : (k : ℕ) < N + 1) i,
+      incrN_of_lt X (by omega : (k : ℕ) + 1 < N + 1) j]
+  rfl
+
+private lemma hoff_diag_zero (X : DiscretePath q (N + 1)) (i j : Fin q) :
+    ∑ p : Fin (2 * N), (1 / 2 : ℝ) *
+        ((hoffLeadLag X).incr p (Fin.castAdd q i)
+          * (hoffLeadLag X).incr p (Fin.natAdd q j)) = 0 := by
+  rw [← Equiv.sum_comp (evenOddEquiv N)
+        (fun p : Fin (2 * N) => (1 / 2 : ℝ) *
+          ((hoffLeadLag X).incr p (Fin.castAdd q i)
+            * (hoffLeadLag X).incr p (Fin.natAdd q j))),
+      Fintype.sum_prod_type]
+  refine Finset.sum_eq_zero fun k _ => ?_
+  have hk : (k : ℕ) < N := k.isLt
+  rw [Fin.sum_univ_two]
+  simp only [evenOddEquiv, Equiv.coe_fn_mk, Fin.val_zero, Fin.val_one, add_zero]
+  rw [hoffLeadLag_incr_even_lag X (k : ℕ) hk i,
+      hoffLeadLag_incr_odd_lead X (k : ℕ) hk j]
+  ring
+
+private lemma hoff_cross_eq (X : DiscretePath q (N + 1)) (i j : Fin q) :
+    (∑ p : Fin (2 * N), ∑ r : Fin (2 * N),
+        if p < r then (hoffLeadLag X).incr p (Fin.castAdd q i)
+                        * (hoffLeadLag X).incr r (Fin.natAdd q j) else 0)
+      = ∑ k : Fin N, ∑ m : Fin N,
+          if k < m then X.incr k.castSucc i * X.incr m.succ j else 0 := by
+  rw [← Equiv.sum_comp (evenOddEquiv N)
+        (fun p : Fin (2 * N) => ∑ r : Fin (2 * N),
+          if p < r then (hoffLeadLag X).incr p (Fin.castAdd q i)
+                          * (hoffLeadLag X).incr r (Fin.natAdd q j) else 0),
+      Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  have hk : (k : ℕ) < N := k.isLt
+  rw [Fin.sum_univ_two]
+  simp only [evenOddEquiv, Equiv.coe_fn_mk, Fin.val_zero, Fin.val_one, add_zero]
+  rw [Finset.sum_eq_zero (fun r _ => by
+        rw [hoffLeadLag_incr_even_lag X (k : ℕ) hk i, zero_mul, ite_self]),
+      zero_add]
+  simp only [hoffLeadLag_incr_odd_lag X (k : ℕ) hk i]
+  rw [← Equiv.sum_comp (evenOddEquiv N)
+        (fun r : Fin (2 * N) =>
+          if (⟨2 * (k : ℕ) + 1, by omega⟩ : Fin (2 * N)) < r
+          then X.incr ⟨(k : ℕ), by omega⟩ i
+                * (hoffLeadLag X).incr r (Fin.natAdd q j) else 0),
+      Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun m _ => ?_
+  have hm : (m : ℕ) < N := m.isLt
+  rw [Fin.sum_univ_two]
+  simp only [evenOddEquiv, Equiv.coe_fn_mk, Fin.val_zero, Fin.val_one, add_zero]
+  rw [hoffLeadLag_incr_even_lead X (m : ℕ) hm j,
+      hoffLeadLag_incr_odd_lead X (m : ℕ) hm j,
+      mul_zero, ite_self, add_zero]
+  refine if_congr ?_ ?_ rfl
+  · rw [Fin.mk_lt_mk, Fin.lt_def]
+    omega
+  · rfl
+
+private lemma band_identity (X : DiscretePath q (N + 1)) (i j : Fin q) :
+    (∑ s : Fin (N + 1), ∑ t : Fin (N + 1),
+        if s < t then X.incr s i * X.incr t j else 0)
+      = adjacentCov X i j
+        + ∑ k : Fin N, ∑ m : Fin N,
+            if k < m then X.incr k.castSucc i * X.incr m.succ j else 0 := by
+  have hinner : ∀ s : Fin (N + 1),
+      (∑ t : Fin (N + 1), if s < t then X.incr s i * X.incr t j else 0)
+        = ∑ m : Fin N, if s < m.succ then X.incr s i * X.incr m.succ j else 0 := by
+    intro s
+    rw [Fin.sum_univ_succ]
+    simp only [Fin.not_lt_zero, if_false, zero_add]
+  simp only [hinner]
+  rw [Fin.sum_univ_castSucc]
+  have hlast :
+      (∑ m : Fin N,
+          if Fin.last N < m.succ then X.incr (Fin.last N) i * X.incr m.succ j else 0) = 0 := by
+    refine Finset.sum_eq_zero fun m _ => ?_
+    rw [if_neg (by
+      rw [Fin.lt_def, Fin.val_last, Fin.val_succ]
+      omega : ¬ Fin.last N < m.succ)]
+  change (∑ k : Fin N,
+      ∑ m : Fin N,
+        if k.castSucc < m.succ then X.incr k.castSucc i * X.incr m.succ j else 0) +
+      (∑ m : Fin N,
+        if Fin.last N < m.succ then X.incr (Fin.last N) i * X.incr m.succ j else 0) = _
+  rw [hlast, add_zero]
+  have hsplit : ∀ k m : Fin N,
+      (if k.castSucc < m.succ then X.incr k.castSucc i * X.incr m.succ j else 0)
+        = (if k = m then X.incr k.castSucc i * X.incr m.succ j else 0)
+          + (if k < m then X.incr k.castSucc i * X.incr m.succ j else 0) := by
+    intro k m
+    have hcond : (k.castSucc < m.succ) ↔ (k ≤ m) := by
+      rw [Fin.lt_def, Fin.le_def, Fin.coe_castSucc, Fin.val_succ]
+      omega
+    rcases lt_trichotomy k m with h | rfl | h
+    · rw [if_pos (hcond.mpr h.le), if_neg h.ne, if_pos h, zero_add]
+    · rw [if_pos (hcond.mpr le_rfl), if_pos rfl, if_neg (lt_irrefl k), add_zero]
+    · rw [if_neg (hcond.not.mpr (not_le.mpr h)), if_neg (ne_of_gt h),
+        if_neg (not_lt.mpr h.le), add_zero]
+  simp only [hsplit, Finset.sum_add_distrib]
+  congr 1
+  rw [adjacentCov_eq_fin]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [Finset.sum_ite_eq, if_pos (Finset.mem_univ k)]
+
+theorem hoff_secondWord (X : DiscretePath q (N + 1)) (M : ℕ) (hM : 2 ≤ M) (i j : Fin q) :
+    sigCoeff (hoffLeadLag X) M
+        (FreeMonoid.of (Fin.castAdd q i) * FreeMonoid.of (Fin.natAdd q j))
+      = sigCoeff X M (FreeMonoid.of i * FreeMonoid.of j)
+        - (1 / 2) * quadCov X i j - adjacentCov X i j := by
+  rw [sig_levelTwo (hoffLeadLag X) M hM (Fin.castAdd q i) (Fin.natAdd q j),
+      hoff_diag_zero X i j, add_zero, hoff_cross_eq X i j,
+      sig_levelTwo X M hM i j, band_identity X i j,
+      quadCov, Finset.mul_sum]
+  ring
+
+example :
+    let X : DiscretePath 1 (2 + 1) :=
+      ⟨fun k _ => ![0, 1, 3, 6] k⟩
+    quadCov X 0 0 = 14 ∧ adjacentCov X 0 0 = 8 := by
+  refine ⟨?_, ?_⟩ <;>
+    simp only [quadCov, adjacentCov, DiscretePath.incr, DiscretePath.incrN,
+      Fin.sum_univ_succ, Finset.sum_range_succ, Finset.sum_range_zero] <;>
+    norm_num [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons, Fin.succ, Fin.castSucc,
+      Fin.castAdd] <;>
+    norm_num [Matrix.cons_val_fin_one, Matrix.cons_val, Fin.castAdd, Fin.castLE]
+
 end HoffLeadLag
 
 end LeanCode
