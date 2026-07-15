@@ -1,0 +1,9 @@
+-- Library root for the `LeanCode` package (Signature Trading formalization).
+-- Phase A — Appendix A algebraic layer (words, tensor algebra, shuffle).
+import LeanCode.WordTensor
+-- Phase B — signature & analytic layer.
+import LeanCode.Shuffle
+import LeanCode.Signature
+-- Toolchain demo: Markowitz mean-variance optimality (paper's N = 0 case).
+import LeanCode.Markowitz2
+import LeanCode.LeadLag

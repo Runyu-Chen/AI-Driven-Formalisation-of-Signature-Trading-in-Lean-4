@@ -1,0 +1,11 @@
+name = "LeanCode"
+version = "0.1.0"
+defaultTargets = ["LeanCode"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "439c664b0475c29168b177bc60839c7549e5d894"
+
+[[lean_lib]]
+name = "LeanCode"
