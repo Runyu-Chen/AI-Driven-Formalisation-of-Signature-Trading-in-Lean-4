@@ -69,4 +69,83 @@ theorem incrN_of_lt (X : DiscretePath d N) {k : ℕ} (h : k < N) (i : Fin d) :
 @[simp] theorem incrN_of_ge (X : DiscretePath d N) {k : ℕ} (h : N ≤ k) (i : Fin d) :
     X.incrN k i = 0 := dif_neg (Nat.not_lt.mpr h)
 
+section HoffLeadLag
+
+variable {q N : ℕ}
+
+/-- **Def 2.3 (Hoff lead-lag), faithful shifted version.** Input path with `N+1` segments
+(nodes a₀…a_{N+1}); output a `(q+q)`-dim path with `2N` segments, coordinate order (lag, lead).
+Even Hoff node H_{2k} = (a_k, a_{k+1}); odd node H_{2k+1} = (a_k, a_{k+2}). -/
+def hoffLeadLag (X : DiscretePath q (N + 1)) : DiscretePath (q + q) (2 * N) where
+  pts m := Fin.append
+    (X.pts ⟨m.val / 2, by omega⟩)
+    (X.pts ⟨m.val / 2 + 1 + m.val % 2, by omega⟩)
+
+@[simp] theorem hoffLeadLag_pts (X : DiscretePath q (N + 1)) (m : Fin (2 * N + 1)) :
+    (hoffLeadLag X).pts m =
+      Fin.append (X.pts ⟨m.val / 2, by omega⟩)
+                 (X.pts ⟨m.val / 2 + 1 + m.val % 2, by omega⟩) := rfl
+
+theorem hoff_pts_even (X : DiscretePath q (N + 1)) (k : ℕ) (hk : k ≤ N) :
+    (hoffLeadLag X).pts ⟨2 * k, by omega⟩
+      = Fin.append (X.pts ⟨k, by omega⟩) (X.pts ⟨k + 1, by omega⟩) := by
+  have h₁ : (2 * k) / 2 = k := by omega
+  have h₂ : (2 * k) % 2 = 0 := by omega
+  simp only [hoffLeadLag_pts]
+  simp only [h₁, h₂, add_zero]
+
+theorem hoff_pts_odd (X : DiscretePath q (N + 1)) (k : ℕ) (hk : k < N) :
+    (hoffLeadLag X).pts ⟨2 * k + 1, by omega⟩
+      = Fin.append (X.pts ⟨k, by omega⟩) (X.pts ⟨k + 2, by omega⟩) := by
+  have h₁ : (2 * k + 1) / 2 = k := by omega
+  have h₂ : (2 * k + 1) % 2 = 1 := by omega
+  simp only [hoffLeadLag_pts]
+  simp only [h₁, h₂]
+
+theorem hoffLeadLag_incr_even_lead (X : DiscretePath q (N + 1)) (k : ℕ) (hk : k < N)
+    (i : Fin q) :
+    (hoffLeadLag X).incr ⟨2 * k, by omega⟩ (Fin.natAdd q i) = X.incr ⟨k + 1, by omega⟩ i := by
+  have h₁ : (2 * k + 1) / 2 = k := by omega
+  have h₂ : (2 * k + 1) % 2 = 1 := by omega
+  have h₃ : (2 * k) / 2 = k := by omega
+  have h₄ : (2 * k) % 2 = 0 := by omega
+  simp only [DiscretePath.incr, Fin.succ_mk, Fin.castSucc_mk, hoffLeadLag_pts,
+    Fin.append_right, h₁, h₂, h₃, h₄, add_zero]
+
+theorem hoffLeadLag_incr_even_lag (X : DiscretePath q (N + 1)) (k : ℕ) (hk : k < N)
+    (i : Fin q) :
+    (hoffLeadLag X).incr ⟨2 * k, by omega⟩ (Fin.castAdd q i) = 0 := by
+  have h₁ : (2 * k + 1) / 2 = k := by omega
+  have h₂ : (2 * k) / 2 = k := by omega
+  simp only [DiscretePath.incr, Fin.succ_mk, Fin.castSucc_mk, hoffLeadLag_pts,
+    Fin.append_left, h₁, h₂, sub_self]
+
+theorem hoffLeadLag_incr_odd_lag (X : DiscretePath q (N + 1)) (k : ℕ) (hk : k < N)
+    (i : Fin q) :
+    (hoffLeadLag X).incr ⟨2 * k + 1, by omega⟩ (Fin.castAdd q i) = X.incr ⟨k, by omega⟩ i := by
+  have h₁ : (2 * k + 1 + 1) / 2 = k + 1 := by omega
+  have h₂ : (2 * k + 1) / 2 = k := by omega
+  simp only [DiscretePath.incr, Fin.succ_mk, Fin.castSucc_mk, hoffLeadLag_pts,
+    Fin.append_left, h₁, h₂]
+
+theorem hoffLeadLag_incr_odd_lead (X : DiscretePath q (N + 1)) (k : ℕ) (hk : k < N)
+    (i : Fin q) :
+    (hoffLeadLag X).incr ⟨2 * k + 1, by omega⟩ (Fin.natAdd q i) = 0 := by
+  have h₁ : (2 * k + 1 + 1) / 2 + 1 + (2 * k + 1 + 1) % 2 = k + 2 := by omega
+  have h₂ : (2 * k + 1) / 2 + 1 + (2 * k + 1) % 2 = k + 2 := by omega
+  simp only [DiscretePath.incr, Fin.succ_mk, Fin.castSucc_mk, hoffLeadLag_pts,
+    Fin.append_right, h₁, h₂, sub_self]
+
+def evenOddEquiv (N : ℕ) : Fin N × Fin 2 ≃ Fin (2 * N) where
+  toFun p := ⟨2 * p.1.val + p.2.val, by omega⟩
+  invFun m := (⟨m.val / 2, by omega⟩, ⟨m.val % 2, by omega⟩)
+  left_inv := by
+    rintro ⟨k, p⟩
+    ext <;> simp <;> omega
+  right_inv := by
+    intro m
+    ext <;> simp <;> omega
+
+end HoffLeadLag
+
 end LeanCode
