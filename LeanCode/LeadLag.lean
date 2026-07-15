@@ -268,6 +268,53 @@ theorem hoff_secondWord (X : DiscretePath q (N + 1)) (M : ℕ) (hM : 2 ≤ M) (i
       quadCov, Finset.mul_sum]
   ring
 
+/-- **Hoff (left-point Riemann–Stieltjes) integral** `∫ φ(lag) d(lead)` over the `2N` Hoff
+segments. On segment `s` the lag left-endpoint is frozen at `a_{⌊s/2⌋}`, so the left-point
+integrand value is `φ ⟨s/2⟩`, paired with the **lead** increment only (`Fin.natAdd`). Because
+lag is frozen on even segments and lead on odd ones, this left-point sum is the EXACT R–S
+integral of the piecewise-linear Hoff path. `φ k` may depend on the whole prefix `a_0…a_k`
+(path-dependence via the free index); continuity of the paper's `ϕ` plays no role at this
+discrete level and reappears only in the mesh→0 stochastic axiom. -/
+def hoffIntegral (φ : Fin N → Fin q → ℝ) (Y : DiscretePath (q + q) (2 * N)) : ℝ :=
+  ∑ s : Fin (2 * N), ∑ m : Fin q, φ ⟨s.val / 2, by omega⟩ m * Y.incr s (Fin.natAdd q m)
+
+/-- **Delayed (Itô–Hoff) sum** `∑_{k=0}^{N−1} φ(a_k) · (a_{k+2} − a_{k+1})` — integrand lags one
+full step behind the increment. The RAW (uncentered) discrete Itô integral of Thm 2.10.
+Contrast `leftSum` (undelayed) and the *centered* level-2 word of `hoff_secondWord` (T3). -/
+def hoffDelayedSum (φ : Fin N → Fin q → ℝ) (X : DiscretePath q (N + 1)) : ℝ :=
+  ∑ k : Fin N, ∑ m : Fin q, φ k m * X.incr k.succ m
+
+theorem hoffIntegral_eq_delayedSum (φ : Fin N → Fin q → ℝ) (X : DiscretePath q (N + 1)) :
+    hoffIntegral φ (hoffLeadLag X) = hoffDelayedSum φ X := by
+  rw [hoffIntegral, hoffDelayedSum,
+      ← Equiv.sum_comp (evenOddEquiv N)
+        (fun s : Fin (2 * N) => ∑ m : Fin q,
+          φ ⟨s.val / 2, by omega⟩ m * (hoffLeadLag X).incr s (Fin.natAdd q m)),
+      Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  have hk : (k : ℕ) < N := k.isLt
+  rw [Fin.sum_univ_two]
+  simp only [evenOddEquiv, Equiv.coe_fn_mk, Fin.val_zero, Fin.val_one, add_zero]
+  simp_rw [hoffLeadLag_incr_odd_lead X (k : ℕ) hk]
+  simp only [mul_zero, Finset.sum_const_zero, add_zero]
+  have h₁ : (2 * (k : ℕ)) / 2 = (k : ℕ) := by omega
+  refine Finset.sum_congr rfl fun m _ => ?_
+  rw [hoffLeadLag_incr_even_lead X (k : ℕ) hk m]
+  simp only [h₁, Fin.eta]
+  rfl
+
+example :
+    let X : DiscretePath 1 (2 + 1) := ⟨fun k _ => ![0, 1, 3, 6] k⟩
+    let φ : Fin 2 → Fin 1 → ℝ := fun k _ => ![10, 100] k
+    hoffIntegral φ (hoffLeadLag X) = 320 ∧ hoffDelayedSum φ X = 320 := by
+  refine ⟨?_, ?_⟩
+  all_goals
+    simp only [hoffIntegral, hoffDelayedSum, hoffLeadLag, DiscretePath.incr,
+      Fin.sum_univ_succ, Finset.univ_unique]
+    norm_num [Fin.append, Fin.addCases, Matrix.cons_val_zero, Matrix.cons_val_one,
+      Matrix.head_cons, Fin.natAdd, Matrix.cons_val_fin_one, Matrix.cons_val,
+      Matrix.cons_val_two]
+
 example :
     let X : DiscretePath 1 (2 + 1) :=
       ⟨fun k _ => ![0, 1, 3, 6] k⟩
