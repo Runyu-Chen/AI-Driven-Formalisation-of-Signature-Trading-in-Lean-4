@@ -333,8 +333,8 @@ variable {d N : ℕ}
 /-- **R4.** Almost-everywhere derivative of the PL interpolation: the piecewise-constant
 function equal to `incr k` on `[k, k+1)` and `0` outside `[0, N)`.  **Intended** as the a.e.
 `dX/du` of `interp` (constant slope on each segment, `0` on the constant tails) — the
-`HasDerivAt` link to `interp` is NOT yet formalized; the relationship is substantiated at
-level 1 by `integral_interpDeriv` and the full link is an R6 work item.  The node set is
+`HasDerivAt` link to `interp` is formalized by `interp_hasDerivAt`, with the derivative-function
+side recorded by `interpDeriv_eq_on_segment`.  The node set is
 Lebesgue-null so any endpoint convention is equivalent for integration purposes. -/
 noncomputable def DiscretePath.interpDeriv (X : DiscretePath d N) (u : ℝ) : Fin d → ℝ :=
   fun i => ∑ k : Fin N, if ((k : ℕ) : ℝ) ≤ u ∧ u < ((k : ℕ) : ℝ) + 1 then X.incr k i else 0
@@ -366,8 +366,8 @@ noncomputable def DiscretePath.sigIntRev (X : DiscretePath d N) (s : ℝ) :
 **candidate** iterated (Stieltjes) integral coefficient ⟨w, X_{s,t}⟩ of the PL interpolation,
 defined by the paper's word recursion (Ex A.3(2)) against the **intended** a.e. derivative
 `interpDeriv`.  Two-parameter in `(s, t)` as in Def 2.4.  The machine-checked identification
-with `interp`'s signature (derivative bridge `HasDerivAt` + inductive integrability of the
-level-n integrands) is R6 work; here it is substantiated at level 1 by `sigInt_single`.
+with `interp`'s signature now has the derivative bridge `interp_hasDerivAt` and the inductive
+integrability result `sigIntRev_intervalIntegrable`; level 1 is recorded by `sigInt_single`.
 
 For `s ≤ t` in `[0, N]` this is Def 2.4's object (classical evaluation of Stieltjes integrals
 for a piecewise-C¹ integrator).  For `t < s` the signed `intervalIntegral` yields the
@@ -475,5 +475,78 @@ theorem DiscretePath.sigInt_single (X : DiscretePath d N) (i : Fin d) :
   rw [show FreeMonoid.of i = 1 * FreeMonoid.of i by simp, X.sigInt_snoc]
   simp only [X.sigInt_nil, one_mul]
   exact X.integral_interpDeriv i
+
+end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators
+
+variable {d N : ℕ}
+
+/-- **R6-pre-a (derivative bridge).** On the open segment `(k, k+1)` the interpolation has
+derivative `incr k` in each coordinate: `interpDeriv` really is the derivative of `interp`
+away from the (null) node set. -/
+theorem DiscretePath.interp_hasDerivAt (X : DiscretePath d N) (k : Fin N) (i : Fin d)
+    {t : ℝ} (ht : t ∈ Set.Ioo ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) :
+    HasDerivAt (fun u => X.interp u i) (X.incr k i) t := by
+  let g : ℝ → ℝ := fun u => X.pts k.castSucc i +
+    (u - ((k : ℕ) : ℝ)) * X.incr k i
+  have hg : HasDerivAt g (X.incr k i) t := by
+    simpa [g] using (((hasDerivAt_id t).sub_const (((k : ℕ) : ℝ))).mul_const
+      (X.incr k i)).const_add (X.pts k.castSucc i)
+  have hmem : Set.Ioo ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1) ∈ nhds t :=
+    isOpen_Ioo.mem_nhds ht
+  have hev : (fun u => X.interp u i) =ᶠ[nhds t] g :=
+    Filter.eventuallyEq_of_mem hmem (fun u hu => by
+      have h := X.interp_eqOn_segment k (Set.Ioo_subset_Icc_self hu)
+      exact congrFun h i)
+  exact hg.congr_of_eventuallyEq hev
+
+/-- On the open segment interiors, `interpDeriv` agrees with the value provided by
+`interp_hasDerivAt` (link stated on the derivative-function side). -/
+theorem DiscretePath.interpDeriv_eq_on_segment (X : DiscretePath d N) (k : Fin N) (i : Fin d)
+    {t : ℝ} (ht : t ∈ Set.Ioo ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) :
+    X.interpDeriv t i = X.incr k i := by
+  classical
+  rcases ht with ⟨ht0, ht1⟩
+  rw [DiscretePath.interpDeriv, Finset.sum_eq_single k]
+  · rw [if_pos ⟨ht0.le, ht1⟩]
+  · intro j _ hjk
+    rw [if_neg]
+    intro hj
+    have hjkne : (j : ℕ) ≠ (k : ℕ) := by
+      intro h
+      exact hjk (Fin.ext h)
+    by_cases hjlt : (j : ℕ) < (k : ℕ)
+    · have hcast : ((j : ℕ) : ℝ) + 1 ≤ ((k : ℕ) : ℝ) := by
+        exact_mod_cast (show (j : ℕ) + 1 ≤ (k : ℕ) by omega)
+      exact (not_lt_of_ge (le_trans hcast ht0.le)) hj.2
+    · have hcast : ((k : ℕ) : ℝ) + 1 ≤ ((j : ℕ) : ℝ) := by
+        exact_mod_cast (show (k : ℕ) + 1 ≤ (j : ℕ) by omega)
+      exact (not_lt_of_ge (le_trans hcast hj.1)) ht1
+  · simp
+
+/-- **R6-pre-b1 (continuity, by induction on the word).** Each `sigIntRev` coefficient is a
+continuous function of the endpoint. -/
+theorem DiscretePath.sigIntRev_continuous (X : DiscretePath d N) (s : ℝ) (w : List (Fin d)) :
+    Continuous (X.sigIntRev s w) := by
+  induction w with
+  | nil => exact continuous_const
+  | cons i w ih =>
+      have hint : ∀ a b : ℝ, IntervalIntegrable
+          (fun u => X.sigIntRev s w u * X.interpDeriv u i) MeasureTheory.volume a b :=
+        fun a b => (X.interpDeriv_intervalIntegrable i a b).continuousOn_mul ih.continuousOn
+      simpa [DiscretePath.sigIntRev] using intervalIntegral.continuous_primitive hint s
+
+/-- **R6-pre-b2 (level-n integrand integrability).** The integrand of the `sigInt` recursion is
+interval-integrable at every level — Bochner's junk-0 default is never triggered, so `sigInt`
+denotes the genuine iterated integral at every word. -/
+theorem DiscretePath.sigIntRev_intervalIntegrable (X : DiscretePath d N) (s : ℝ)
+    (w : List (Fin d)) (i : Fin d) (a b : ℝ) :
+    IntervalIntegrable (fun u => X.sigIntRev s w u * X.interpDeriv u i)
+      MeasureTheory.volume a b := by
+  exact (X.interpDeriv_intervalIntegrable i a b).continuousOn_mul
+    (X.sigIntRev_continuous s w).continuousOn
 
 end LeanCode
