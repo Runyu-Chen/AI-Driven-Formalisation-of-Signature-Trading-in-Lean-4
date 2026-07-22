@@ -318,3 +318,141 @@ theorem DiscretePath.sigIntRev_segment (X : DiscretePath d N) (k : Fin N) :
           field_simp
 
 end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators
+
+variable {d N : ℕ}
+
+/-- Product of the segment exponentials of the FIRST `m` segments (algebraic side of the
+segment-induction; `m = N` recovers `sigTrunc`). -/
+noncomputable def DiscretePath.partialProd (X : DiscretePath d N) (m M : ℕ) : TensorAlg d :=
+  (((List.finRange N).take m).map fun k => segExp (X.incr k) M).prod
+
+private lemma DiscretePath.partialProd_succ (X : DiscretePath d N) (M : ℕ)
+    {m : ℕ} (hm : m < N) :
+    X.partialProd (m + 1) M =
+      X.partialProd m M * segExp (X.incr (⟨m, hm⟩ : Fin N)) M := by
+  simp only [DiscretePath.partialProd, List.map_take]
+  rw [List.prod_take_succ _ _ (by simpa using hm)]
+  congr 1
+  simp
+
+/-- **R6 core induction.** For any truncation level `M ≥ |w|` and `m ≤ N` segments, the
+integral signature over `[0, m]` equals the coefficient of the partial product. -/
+theorem DiscretePath.sigInt_eq_partialProd (X : DiscretePath d N) (M : ℕ) :
+    ∀ (m : ℕ), m ≤ N → ∀ (w : FreeMonoid (Fin d)), (FreeMonoid.toList w).length ≤ M →
+      X.sigInt 0 ((m : ℕ) : ℝ) w = X.partialProd m M w := by
+  classical
+  intro m
+  induction m with
+  | zero =>
+      intro hm w hw
+      norm_num
+      simp only [DiscretePath.partialProd, List.take_zero, List.map_nil, List.prod_nil,
+        MonoidAlgebra.one_def, Finsupp.single_apply]
+      simp [eq_comm]
+  | succ m ih =>
+      intro hm w hw
+      have hmN : m < N := by omega
+      let km : Fin N := ⟨m, hmN⟩
+      let V := FreeMonoid.toList w
+      let L := V.reverse
+      let n := V.length
+      have hLlen : L.length = n := by simp [L, n]
+      have hnM : n ≤ M := by simpa [n, V] using hw
+      have hmle : m ≤ N := by omega
+      have hend : (((m + 1 : ℕ) : ℝ)) ∈
+          Set.Icc (((km : Fin N) : ℕ) : ℝ) ((((km : Fin N) : ℕ) : ℝ) + 1) := by
+        simp [km]
+      calc
+        X.sigInt 0 (((m + 1 : ℕ) : ℝ)) w =
+            X.sigIntRev 0 L (((m + 1 : ℕ) : ℝ)) := by
+              rfl
+        _ = ∑ k ∈ Finset.range (n + 1),
+              X.sigIntRev (m : ℝ) (L.take k) (((m + 1 : ℕ) : ℝ)) *
+                X.sigIntRev 0 (L.drop k) (m : ℝ) := by
+              simpa [hLlen] using
+                (X.sigIntRev_chen L 0 (m : ℝ) (((m + 1 : ℕ) : ℝ)))
+        _ = ∑ j ∈ Finset.range (n + 1),
+              X.partialProd m M (FreeMonoid.ofList (V.take j)) *
+                segExp (X.incr km) M (FreeMonoid.ofList (V.drop j)) := by
+              rw [← Finset.sum_flip (n := n) (f := fun j =>
+                X.partialProd m M (FreeMonoid.ofList (V.take j)) *
+                  segExp (X.incr km) M (FreeMonoid.ofList (V.drop j)))]
+              apply Finset.sum_congr rfl
+              intro k hk
+              have hkn : k ≤ n := by
+                simp only [Finset.mem_range] at hk
+                omega
+              have htlen : (L.take k).length = k := by
+                simp [List.length_take, hLlen, Nat.min_eq_left hkn]
+              have hseg :
+                  X.sigIntRev (m : ℝ) (L.take k) (((m + 1 : ℕ) : ℝ)) =
+                    ((L.take k).map (X.incr km)).prod / (k.factorial : ℝ) := by
+                rw [X.sigIntRev_segment km (L.take k) hend]
+                simp [km, htlen]
+              have hdrop :
+                  X.sigIntRev 0 (L.drop k) (m : ℝ) =
+                    X.partialProd m M (FreeMonoid.ofList ((L.drop k).reverse)) := by
+                have hlen :
+                    (FreeMonoid.toList (FreeMonoid.ofList ((L.drop k).reverse))).length ≤ M := by
+                  simp only [FreeMonoid.toList_ofList, List.length_reverse, List.length_drop]
+                  rw [hLlen]
+                  exact (Nat.sub_le _ _).trans hnM
+                simpa [DiscretePath.sigInt] using
+                  (ih hmle (FreeMonoid.ofList ((L.drop k).reverse)) hlen)
+              have hsegExp :
+                  segExp (X.incr km) M (FreeMonoid.ofList (V.drop (n - k))) =
+                    ((V.drop (n - k)).map (X.incr km)).prod / (k.factorial : ℝ) := by
+                rw [segExp_coeff]
+                · simp only [FreeMonoid.toList_ofList]
+                  have hdropLen : (V.drop (n - k)).length = k := by
+                    simp only [List.length_drop, n]
+                    omega
+                  rw [hdropLen]
+                · simp only [FreeMonoid.toList_ofList, List.length_drop]
+                  change n - (n - k) ≤ M
+                  omega
+              rw [hseg, hdrop, hsegExp]
+              have htake : L.take k = (V.drop (n - k)).reverse := by
+                simpa [L, n] using (List.take_reverse (xs := V) (i := k))
+              have hdrop' : (L.drop k).reverse = V.take (n - k) := by
+                simp [L, n, List.drop_reverse]
+              rw [htake, hdrop']
+              simp only [List.map_reverse, List.prod_reverse]
+              ring
+        _ = (X.partialProd m M * segExp (X.incr km) M) w := by
+              simpa [V, n] using
+                (coeff_mul_split (X.partialProd m M) (segExp (X.incr km) M) w).symm
+        _ = X.partialProd (m + 1) M w := by
+              rw [X.partialProd_succ M hmN]
+
+private lemma DiscretePath.partialProd_all (X : DiscretePath d N) (M : ℕ) :
+    X.partialProd N M = sigTrunc X M := by
+  simp only [DiscretePath.partialProd, sigTrunc, List.map_take]
+  rw [List.take_of_length_le (by simp)]
+
+/-- **R6 MAIN THEOREM (the bridge): the iterated-integral signature of the PL interpolation
+equals the algebraic (Chen-product) signature.**  This welds the analytic Def 2.4 world to the
+discrete engine: `sigInt` (paper's iterated integrals, R4) and `sigFull` (segment-exponential
+product, Phase B) are the same object. -/
+theorem DiscretePath.sigInt_eq_sigFull (X : DiscretePath d N) (w : FreeMonoid (Fin d)) :
+    X.sigInt 0 ((N : ℕ) : ℝ) w = sigFull X w := by
+  rw [sigFull]
+  have h := X.sigInt_eq_partialProd (FreeMonoid.length w) N le_rfl w (by rfl)
+  rw [X.partialProd_all] at h
+  exact h
+
+/-- **Bonus corollary (truncation stability, closing an old informal claim):** for `|w| ≤ M`
+the fixed-`M` truncated product already gives the full-signature coefficient. -/
+theorem DiscretePath.sigTrunc_stable (X : DiscretePath d N) (M : ℕ)
+    (w : FreeMonoid (Fin d)) (hw : (FreeMonoid.toList w).length ≤ M) :
+    sigTrunc X M w = sigFull X w := by
+  have hM := X.sigInt_eq_partialProd M N le_rfl w hw
+  have hlen := X.sigInt_eq_partialProd (FreeMonoid.length w) N le_rfl w (by rfl)
+  rw [X.partialProd_all] at hM hlen
+  exact hM.symm.trans (by simpa [sigFull] using hlen)
+
+end LeanCode
