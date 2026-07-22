@@ -323,3 +323,157 @@ theorem DiscretePath.eVariationOn_interp_le_totalVar (X : DiscretePath d N) :
     _ = ENNReal.ofReal (totalVar X) := rfl
 
 end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators
+
+variable {d N : ℕ}
+
+/-- **R4.** Almost-everywhere derivative of the PL interpolation: the piecewise-constant
+function equal to `incr k` on `[k, k+1)` and `0` outside `[0, N)`.  **Intended** as the a.e.
+`dX/du` of `interp` (constant slope on each segment, `0` on the constant tails) — the
+`HasDerivAt` link to `interp` is NOT yet formalized; the relationship is substantiated at
+level 1 by `integral_interpDeriv` and the full link is an R6 work item.  The node set is
+Lebesgue-null so any endpoint convention is equivalent for integration purposes. -/
+noncomputable def DiscretePath.interpDeriv (X : DiscretePath d N) (u : ℝ) : Fin d → ℝ :=
+  fun i => ∑ k : Fin N, if ((k : ℕ) : ℝ) ≤ u ∧ u < ((k : ℕ) : ℝ) + 1 then X.incr k i else 0
+
+/-- Each coordinate of `interpDeriv` is interval-integrable on any `[a, b]`
+(finite sum of indicators of intervals times constants). -/
+theorem DiscretePath.interpDeriv_intervalIntegrable (X : DiscretePath d N) (i : Fin d)
+    (a b : ℝ) : IntervalIntegrable (fun u => X.interpDeriv u i) MeasureTheory.volume a b := by
+  classical
+  apply MeasureTheory.Integrable.intervalIntegrable
+  apply MeasureTheory.integrable_finsetSum Finset.univ
+  intro k _
+  have hk : MeasureTheory.IntegrableOn (fun _ : ℝ => X.incr k i)
+      (Set.Ico (((k : ℕ) : ℝ)) (((k : ℕ) : ℝ) + 1)) MeasureTheory.volume :=
+    MeasureTheory.integrableOn_const measure_Ico_lt_top.ne
+  apply (hk.integrable_indicator measurableSet_Ico).congr
+  filter_upwards [] with u
+  simp only [Set.indicator_apply, Set.mem_Ico]
+
+/-- Auxiliary recursion for the integral signature, on the REVERSED word: the head of the
+list is the OUTERMOST (last) letter of the word.  `sigIntRev X s [] t = 1` and
+`sigIntRev X s (i :: w) t = ∫ u in s..t, sigIntRev X s w u * interpDeriv X u i`. -/
+noncomputable def DiscretePath.sigIntRev (X : DiscretePath d N) (s : ℝ) :
+    List (Fin d) → ℝ → ℝ
+  | [], _ => 1
+  | i :: w, t => ∫ u in s..t, X.sigIntRev s w u * X.interpDeriv u i
+
+/-- **R4 (Def 2.4, two-parameter integral signature of the PL path).** `sigInt X s t w` is the
+**candidate** iterated (Stieltjes) integral coefficient ⟨w, X_{s,t}⟩ of the PL interpolation,
+defined by the paper's word recursion (Ex A.3(2)) against the **intended** a.e. derivative
+`interpDeriv`.  Two-parameter in `(s, t)` as in Def 2.4.  The machine-checked identification
+with `interp`'s signature (derivative bridge `HasDerivAt` + inductive integrability of the
+level-n integrands) is R6 work; here it is substantiated at level 1 by `sigInt_single`.
+
+For `s ≤ t` in `[0, N]` this is Def 2.4's object (classical evaluation of Stieltjes integrals
+for a piecewise-C¹ integrator).  For `t < s` the signed `intervalIntegral` yields the
+backward-orientation (Chen) extension, and outside `[0, N]` the constant-tail extension —
+conservative extensions beyond the quoted definition, not paper content.  General BV/Stieltjes
+integration is deliberately not formalized here, and the identification with the algebraic
+engine `sigFull` is left to R6. -/
+noncomputable def DiscretePath.sigInt (X : DiscretePath d N) (s t : ℝ)
+    (w : FreeMonoid (Fin d)) : ℝ :=
+  X.sigIntRev s (FreeMonoid.toList w).reverse t
+
+@[simp] theorem DiscretePath.sigInt_nil (X : DiscretePath d N) (s t : ℝ) :
+    X.sigInt s t 1 = 1 := by
+  simp [DiscretePath.sigInt, DiscretePath.sigIntRev]
+
+/-- **The defining recursion in paper form (Ex A.3(2)):** appending a letter integrates the
+previous coefficient against `dX^i`. -/
+theorem DiscretePath.sigInt_snoc (X : DiscretePath d N) (s t : ℝ)
+    (w : FreeMonoid (Fin d)) (i : Fin d) :
+    X.sigInt s t (w * FreeMonoid.of i)
+      = ∫ u in s..t, X.sigInt s u w * X.interpDeriv u i := by
+  simp [DiscretePath.sigInt, DiscretePath.sigIntRev, FreeMonoid.toList_mul,
+    FreeMonoid.toList_of, List.reverse_append]
+
+/-- Integrating the a.e. derivative over `[0, N]` recovers the total increment
+(fundamental-theorem sanity check at level 1). -/
+theorem DiscretePath.integral_interpDeriv (X : DiscretePath d N) (i : Fin d) :
+    ∫ u in (0 : ℝ)..((N : ℕ) : ℝ), X.interpDeriv u i
+      = X.pts (Fin.last N) i - X.pts 0 i := by
+  classical
+  have hinterp (k : Fin N) {u : ℝ} (hu0 : ((k : ℕ) : ℝ) < u)
+      (hu1 : u < ((k : ℕ) : ℝ) + 1) : X.interpDeriv u i = X.incr k i := by
+    rw [DiscretePath.interpDeriv, Finset.sum_eq_single k]
+    · rw [if_pos ⟨hu0.le, hu1⟩]
+    · intro j _ hjk
+      rw [if_neg]
+      intro hj
+      have hjkne : (j : ℕ) ≠ (k : ℕ) := by
+        intro h
+        exact hjk (Fin.ext h)
+      by_cases hjlt : (j : ℕ) < (k : ℕ)
+      · have hcast : ((j : ℕ) : ℝ) + 1 ≤ ((k : ℕ) : ℝ) := by
+          exact_mod_cast (show (j : ℕ) + 1 ≤ (k : ℕ) by omega)
+        linarith
+      · have hcast : ((k : ℕ) : ℝ) + 1 ≤ ((j : ℕ) : ℝ) := by
+          exact_mod_cast (show (k : ℕ) + 1 ≤ (j : ℕ) by omega)
+        linarith
+    · simp
+  have hsegment (k : Fin N) :
+      ∫ u in ((k : ℕ) : ℝ)..((k : ℕ) : ℝ) + 1, X.interpDeriv u i = X.incr k i := by
+    calc
+      ∫ u in ((k : ℕ) : ℝ)..((k : ℕ) : ℝ) + 1, X.interpDeriv u i =
+          ∫ _u in ((k : ℕ) : ℝ)..((k : ℕ) : ℝ) + 1, X.incr k i := by
+        apply intervalIntegral.integral_congr_ae
+        filter_upwards [MeasureTheory.Measure.ae_ne MeasureTheory.volume
+          (((k : ℕ) : ℝ) + 1)] with u huend
+        intro hu
+        have hkorder : ((k : ℕ) : ℝ) ≤ ((k : ℕ) : ℝ) + 1 := by linarith
+        rw [Set.uIoc_of_le hkorder] at hu
+        apply hinterp k hu.1
+        exact lt_of_le_of_ne hu.2 huend
+      _ = X.incr k i := by simp
+  have hadj := intervalIntegral.sum_integral_adjacent_intervals
+    (f := fun u => X.interpDeriv u i) (μ := MeasureTheory.volume)
+    (a := fun k : ℕ => (k : ℝ)) (n := N)
+    (fun k hk => X.interpDeriv_intervalIntegrable i (k : ℝ) ((k + 1 : ℕ) : ℝ))
+  calc
+    ∫ u in (0 : ℝ)..((N : ℕ) : ℝ), X.interpDeriv u i =
+        ∑ k ∈ Finset.range N,
+          ∫ u in (k : ℝ)..((k + 1 : ℕ) : ℝ), X.interpDeriv u i := by
+      simpa using hadj.symm
+    _ = ∑ k ∈ Finset.range N,
+        (let q : ℕ → ℝ := fun j => if h : j ≤ N then X.pts ⟨j, by omega⟩ i else 0
+         q (k + 1) - q k) := by
+      apply Finset.sum_congr rfl
+      intro k hk
+      have hkN : k < N := Finset.mem_range.mp hk
+      have hk1 : k + 1 ≤ N := hkN
+      have hk0 : k ≤ N := hkN.le
+      rw [show ∫ u in (k : ℝ)..((k + 1 : ℕ) : ℝ), X.interpDeriv u i =
+          X.incr (⟨k, hkN⟩ : Fin N) i by
+        simpa only [Nat.cast_add, Nat.cast_one] using hsegment ⟨k, hkN⟩]
+      change X.pts (⟨k, hkN⟩ : Fin N).succ i - X.pts (⟨k, hkN⟩ : Fin N).castSucc i =
+        (if h : k + 1 ≤ N then X.pts ⟨k + 1, by omega⟩ i else 0) -
+          (if h : k ≤ N then X.pts ⟨k, by omega⟩ i else 0)
+      simp only [dif_pos hk1, dif_pos hk0]
+      congr 2
+    _ = X.pts (Fin.last N) i - X.pts 0 i := by
+      let q : ℕ → ℝ := fun k => if h : k ≤ N then X.pts ⟨k, by omega⟩ i else 0
+      change (∑ k ∈ Finset.range N, (q (k + 1) - q k)) = _
+      rw [Finset.sum_range_sub]
+      have hqN : q N = X.pts (Fin.last N) i := by
+        simp only [q, dif_pos (le_refl N)]
+        congr 1
+      have hq0 : q 0 = X.pts 0 i := by
+        simp only [q, dif_pos (Nat.zero_le N)]
+        congr 1
+      rw [hqN, hq0]
+
+/-- **Level-1 integral signature = total increment** (matches the algebraic engine's
+`sig_baseCase_full`; the general identification `sigInt = sigFull` is R6, not claimed here). -/
+theorem DiscretePath.sigInt_single (X : DiscretePath d N) (i : Fin d) :
+    X.sigInt 0 ((N : ℕ) : ℝ) (FreeMonoid.of i)
+      = X.pts (Fin.last N) i - X.pts 0 i := by
+  rw [show FreeMonoid.of i = 1 * FreeMonoid.of i by simp, X.sigInt_snoc]
+  simp only [X.sigInt_nil, one_mul]
+  exact X.integral_interpDeriv i
+
+end LeanCode
