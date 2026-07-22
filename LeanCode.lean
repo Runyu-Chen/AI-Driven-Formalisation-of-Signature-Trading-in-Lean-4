@@ -4,6 +4,8 @@ import LeanCode.WordTensor
 -- Phase B — signature & analytic layer.
 import LeanCode.Shuffle
 import LeanCode.Signature
+-- Rough-path layer (Def A.4 etc.), R1–R2
+import LeanCode.RoughPath
 -- Toolchain demo: Markowitz mean-variance optimality (paper's N = 0 case).
 import LeanCode.Markowitz2
 import LeanCode.LeadLag
