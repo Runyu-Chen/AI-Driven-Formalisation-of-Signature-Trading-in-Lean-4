@@ -517,7 +517,8 @@ does not restrict `p`.** For `p = 1` the node sum is the genuine total variation
 `pVar_one_eq_totalVar` — which, note, only proves *equality of two discrete formulas*, not the
 partition-`sup` characterisation); for `p > 1` it is only the node-partition value (a lower bound for
 the true partition-`sup`). For `0 < p < 1` a non-constant continuous PL path has *infinite* true
-p-variation, so this discrete formula is **not** the paper's `‖·‖_p` there. -/
+p-variation, so this discrete formula is **not** the paper's `‖·‖_p` there. Superseded by the genuine
+partition-supremum pVariationOn (RoughPath.lean, R2); kept as the node-partition closed formula. -/
 noncomputable def pVar (p : ℝ) (X : DiscretePath d N) : ℝ :=
   (∑ k : Fin N, (∑ i, |X.incr k i|) ^ p) ^ p⁻¹
 
@@ -526,16 +527,7 @@ total variation already used in `sig_factorial_bound`. -/
 theorem pVar_one_eq_totalVar (X : DiscretePath d N) : pVar 1 X = totalVar X := by
   simp [pVar, totalVar, Real.rpow_one]
 
-/-- **A.5 (space of p-variation paths).** `C^{p-var}` = paths of finite p-variation. **Degree:
-trivial *stand-in* for discrete paths (only honest for `p ≥ 1`).** A finite-segment PL path has finite
-p-variation when `p ≥ 1`, so we take the space to be the whole type. ⚠️ This is **not** the paper's
-literal `C^{p-var}`: for `0 < p < 1` a non-constant continuous interpolant already has *infinite*
-p-variation, so `Set.univ` would be wrong there; and "finite nodes" alone does not imply finite
-variation of an arbitrary interpolant. (Remark A.3: `C^{1-var}` = bounded variation, containing all
-PW-smooth paths; the genuine continuous-path space is not captured discretely.) -/
-def CpVar (_p : ℝ) : Set (DiscretePath d N) := Set.univ
-
-theorem mem_CpVar (p : ℝ) (X : DiscretePath d N) : X ∈ CpVar p := Set.mem_univ X
+/-! A.5 is now genuinely formalized as `CpVarOn` in `RoughPath.lean` (R3). -/
 
 /-- **A.6 (geometric p-rough path), algebraic shadow.** Paper's `G^{⌊p⌋}(ℝ^d)` is the p-variation
 closure of smooth-path signatures. **Degree: algebraic shadow only.** We identify "is a rough-path

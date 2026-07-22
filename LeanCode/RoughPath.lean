@@ -140,4 +140,186 @@ theorem pVarSum_mono_set (p : ℝ) (f : α → E) {s t : Set α} (hst : s ⊆ t)
   rintro ⟨n, u, hu, us⟩
   exact le_iSup_of_le ⟨n, u, hu, fun i => hst (us i)⟩ le_rfl
 
+/-- **R3 (Def A.5).** The space `C^{p-var}` of continuous paths of finite p-variation on `s`
+(paper: `C^{p-var}([0,T]; ℝ^d)`; here for a general ordered-topological domain and
+pseudo-emetric target, specialized to `ℝ → (Fin d → ℝ)` downstream).  Membership depends only
+on the restriction of `f` to `s`, so this faithfully stands in for paths defined on `[0,T]`.
+As with `pVarSum`, intended for `1 ≤ p`: at `p ≤ 0` the rpow junk values make the finiteness
+condition trivially true, collapsing the set to "all `ContinuousOn` functions". -/
+def CpVarOn {α : Type*} [LinearOrder α] [TopologicalSpace α] {E : Type*} [PseudoEMetricSpace E]
+    (p : ℝ) (s : Set α) : Set (α → E) :=
+  {f | ContinuousOn f s ∧ pVariationOn p f s ≠ ∞}
+
+/-- On the segment `[k, k+1]` the interpolation is the affine map `t ↦ pts k + (t−k) • incr k`. -/
+theorem DiscretePath.interp_eqOn_segment (X : DiscretePath d N) (k : Fin N) :
+    Set.EqOn X.interp (fun t => fun i => X.pts k.castSucc i + (t - (k : ℕ)) * X.incr k i)
+      (Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) := by
+  classical
+  intro t ht
+  funext i
+  change X.pts 0 i + ∑ j : Fin N,
+      min 1 (max 0 (t - (j : ℕ))) * X.incr j i =
+        X.pts k.castSucc i + (t - (k : ℕ)) * X.incr k i
+  have ht0 : ((k : ℕ) : ℝ) ≤ t := ht.1
+  have ht1 : t ≤ ((k : ℕ) : ℝ) + 1 := ht.2
+  have hcoeff : ∀ j : Fin N,
+      min 1 (max 0 (t - (j : ℕ))) =
+        if (j : ℕ) < (k : ℕ) then 1 else if (j : ℕ) = (k : ℕ) then t - (k : ℕ) else 0 := by
+    intro j
+    by_cases hjk : (j : ℕ) < (k : ℕ)
+    · have hsub : (1 : ℝ) ≤ t - (j : ℕ) := by
+        have : ((j : ℕ) : ℝ) + 1 ≤ ((k : ℕ) : ℝ) := by exact_mod_cast (by omega)
+        linarith
+      rw [if_pos hjk, max_eq_right (by linarith), min_eq_left hsub]
+    · have hkj : (k : ℕ) ≤ (j : ℕ) := Nat.le_of_not_gt hjk
+      by_cases hjeq : (j : ℕ) = (k : ℕ)
+      · have hjr : ((j : ℕ) : ℝ) = ((k : ℕ) : ℝ) := by exact_mod_cast hjeq
+        rw [if_neg hjk, if_pos hjeq, hjr, max_eq_right (by linarith)]
+        exact min_eq_right (by linarith)
+      · have hlt : (k : ℕ) + 1 ≤ (j : ℕ) := by omega
+        have hsub : t - (j : ℕ) ≤ 0 := by
+          have : ((k : ℕ) : ℝ) + 1 ≤ (j : ℕ) := by exact_mod_cast hlt
+          linarith
+        rw [if_neg hjk, if_neg hjeq, max_eq_left hsub]
+        norm_num
+  rw [Finset.sum_congr rfl (fun j _ => by rw [hcoeff j])]
+  let q : ℕ → ℝ := fun n => if h : n ≤ (k : ℕ) then X.pts ⟨n, by omega⟩ i
+    else X.pts k.castSucc i + (t - (k : ℕ)) * X.incr k i
+  have hincr : ∀ j : Fin N,
+      (if (j : ℕ) < (k : ℕ) then 1 else if (j : ℕ) = (k : ℕ) then t - (k : ℕ) else 0)
+          * X.incr j i = q (↑j + 1) - q ↑j := by
+    intro j
+    by_cases hjk : (j : ℕ) < (k : ℕ)
+    · have hj1 : (j : ℕ) + 1 ≤ (k : ℕ) := by omega
+      rw [if_pos hjk]
+      simp only [q, dif_pos hj1, dif_pos (Nat.le_of_lt hjk), one_mul]
+      change X.incr j i = X.pts j.succ i - X.pts j.castSucc i
+      rfl
+    · have hkj : (k : ℕ) ≤ (j : ℕ) := Nat.le_of_not_gt hjk
+      by_cases hjeq : (j : ℕ) = (k : ℕ)
+      · have hj : j = k := Fin.ext hjeq
+        subst hj
+        rw [if_neg (Nat.lt_irrefl _), if_pos rfl]
+        simp only [q, dif_neg (by omega : ¬ (j : ℕ) + 1 ≤ (j : ℕ)), dif_pos le_rfl]
+        have hjc : (⟨(j : ℕ), by omega⟩ : Fin (N + 1)) = j.castSucc := by ext; simp
+        rw [hjc]
+        ring
+      · have hlt : (k : ℕ) + 1 ≤ (j : ℕ) := by omega
+        rw [if_neg hjk, if_neg hjeq]
+        simp only [q, dif_neg (by omega : ¬ (j : ℕ) ≤ (k : ℕ)),
+          dif_neg (by omega : ¬ (j : ℕ) + 1 ≤ (k : ℕ)), zero_mul, sub_self]
+  rw [Finset.sum_congr rfl (fun j _ => hincr j),
+    Fin.sum_univ_eq_sum_range (fun j => q (j + 1) - q j) N,
+    Finset.sum_range_sub q N]
+  simp only [q, dif_pos (Nat.zero_le (k : ℕ)),
+    dif_neg (by exact Nat.not_le_of_lt k.isLt)]
+  have h00 : (⟨0, by omega⟩ : Fin (N + 1)) = 0 := by ext; simp
+  rw [h00]
+  ring
+
+/-- 1-variation of the interpolation on one segment = distance between its endpoints. -/
+theorem DiscretePath.eVariationOn_interp_segment (X : DiscretePath d N) (k : Fin N) :
+    eVariationOn X.interp (Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1))
+      = edist (X.pts k.castSucc) (X.pts k.succ) := by
+  let v : Fin d → ℝ := X.incr k
+  let g : ℝ → Fin d → ℝ := fun r => X.pts k.castSucc + r • v
+  let h : ℝ → ℝ := fun t => t - (k : ℕ)
+  have hg : LipschitzWith ‖v‖₊ g := by
+    apply LipschitzWith.of_dist_le_mul
+    intro a b
+    have hsub : g a - g b = (a - b) • v := by
+      ext i
+      simp only [g, Pi.sub_apply, Pi.add_apply, Pi.smul_apply]
+      ring
+    rw [dist_eq_norm, hsub, norm_smul, Real.norm_eq_abs, coe_nnnorm, Real.dist_eq]
+    exact (mul_comm _ _).le
+  have hhmono : MonotoneOn h Set.univ := by
+    intro a _ b _ hab
+    dsimp [h]
+    linarith
+  have hhvar : eVariationOn h (Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) ≤ 1 := by
+    simpa [h] using
+      (MonotoneOn.eVariationOn_le hhmono (a := ((k : ℕ) : ℝ))
+        (b := ((k : ℕ) : ℝ) + 1) (Set.mem_univ _) (Set.mem_univ _))
+  have heq : Set.EqOn X.interp (g ∘ h)
+      (Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) := by
+    intro t ht
+    rw [X.interp_eqOn_segment k ht]
+    funext i
+    simp [g, h, v, Pi.smul_apply, smul_eq_mul]
+  apply le_antisymm
+  · rw [eVariationOn.congr heq]
+    calc
+      eVariationOn (g ∘ h) (Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) ≤
+          (‖v‖₊ : ℝ≥0∞) * eVariationOn h (Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) :=
+        hg.lipschitzOnWith.comp_eVariationOn_le (Set.mapsTo_univ _ _)
+      _ ≤ (‖v‖₊ : ℝ≥0∞) * 1 := mul_le_mul_left' hhvar _
+      _ = edist (X.pts k.castSucc) (X.pts k.succ) := by
+        rw [mul_one, edist_eq_enorm_sub]
+        have hv : X.pts k.castSucc - X.pts k.succ = -v := by
+          funext i
+          have : X.incr k i = X.pts k.succ i - X.pts k.castSucc i := rfl
+          simp only [v, Pi.neg_apply, Pi.sub_apply, this]
+          ring
+        rw [hv, enorm_neg, enorm_eq_nnnorm]
+  · have e1 : X.interp ((k : ℕ) : ℝ) = X.pts k.castSucc := by simpa using X.interp_node k.castSucc
+    have e2 : X.interp (((k : ℕ) : ℝ) + 1) = X.pts k.succ := by
+      have h := X.interp_node k.succ
+      rw [Fin.val_succ] at h
+      push_cast at h
+      simpa using h
+    rw [← e1, ← e2]
+    exact eVariationOn.edist_le X.interp ⟨le_rfl, by linarith⟩ ⟨by linarith, le_rfl⟩
+
+/-- **R3 bridge (Remark A.3, quantitative).** The genuine 1-variation of the PL interpolation on
+`[0, N]` is the sum of the node distances (norm-agnostic form; with the Pi `edist` this is
+`∑ ‖ΔX_k‖_∞`). -/
+theorem DiscretePath.eVariationOn_interp (X : DiscretePath d N) :
+    eVariationOn X.interp (Set.Icc (0 : ℝ) (N : ℕ))
+      = ∑ k : Fin N, edist (X.pts k.castSucc) (X.pts k.succ) := by
+  have hrw : (∑ k : Fin N, edist (X.pts k.castSucc) (X.pts k.succ))
+      = ∑ k : Fin N, eVariationOn X.interp (Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1)) :=
+    Finset.sum_congr rfl (fun k _ => (X.eVariationOn_interp_segment k).symm)
+  rw [hrw, Fin.sum_univ_eq_sum_range
+    (fun n => eVariationOn X.interp (Set.Icc (n : ℝ) ((n : ℝ) + 1))) N]
+  have hsum2 := (eVariationOn.sum' X.interp (I := fun n : ℕ => (n : ℝ)) (by
+    intro a b hab
+    exact Nat.cast_le.mpr hab) (n := N)).symm
+  simpa using hsum2
+
+/-- **R3 (Remark A.3, PL instance).** The PL interpolation of a discrete path lies in
+`C^{1-var}([0,N]; ℝ^d)`.  This is the piecewise-linear *instance* of Remark A.3 ("all continuous
+piecewise smooth paths lie in `C^{1-var}`") — the only instance the discrete route needs; the
+general piecewise-smooth statement is not formalized. -/
+theorem DiscretePath.interp_mem_CpVarOn_one (X : DiscretePath d N) :
+    X.interp ∈ CpVarOn 1 (Set.Icc (0 : ℝ) (N : ℕ)) := by
+  refine ⟨X.interp_continuous.continuousOn, ?_⟩
+  rw [pVariationOn_one, X.eVariationOn_interp]
+  exact (ENNReal.sum_lt_top.mpr fun _ _ => edist_lt_top _ _).ne
+
+/-- Comparison with the discrete `ℓ¹` total variation: the (ℓ∞-edist) 1-variation of the
+interpolation is at most `totalVar` (equality iff every increment has at most one nonzero
+coordinate — e.g. axis-aligned or constant paths in any `d`, and all paths when `d = 1`;
+in general strict for `d ≥ 2`.  The paper's "any norm" makes the class, not the value,
+norm-independent). -/
+theorem DiscretePath.eVariationOn_interp_le_totalVar (X : DiscretePath d N) :
+    eVariationOn X.interp (Set.Icc (0 : ℝ) (N : ℕ)) ≤ ENNReal.ofReal (totalVar X) := by
+  rw [X.eVariationOn_interp]
+  calc
+    (∑ k : Fin N, edist (X.pts k.castSucc) (X.pts k.succ)) ≤
+        ∑ k : Fin N, ENNReal.ofReal (∑ i : Fin d, |X.incr k i|) := by
+      apply Finset.sum_le_sum
+      intro k _
+      apply edist_pi_le_iff.mpr
+      intro i
+      rw [edist_dist, Real.dist_eq]
+      apply ENNReal.ofReal_le_ofReal
+      rw [abs_sub_comm]
+      exact Finset.single_le_sum (fun j _ => abs_nonneg (X.incr k j)) (Finset.mem_univ i)
+    _ = ENNReal.ofReal (∑ k : Fin N, ∑ i : Fin d, |X.incr k i|) := by
+      rw [ENNReal.ofReal_sum_of_nonneg]
+      intro k _
+      exact Finset.sum_nonneg fun i _ => abs_nonneg (X.incr k i)
+    _ = ENNReal.ofReal (totalVar X) := rfl
+
 end LeanCode
