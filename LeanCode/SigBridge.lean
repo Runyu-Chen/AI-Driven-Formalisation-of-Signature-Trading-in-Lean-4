@@ -190,3 +190,131 @@ theorem segExp_coeff (v : Fin d → ℝ) (M : ℕ) (w : FreeMonoid (Fin d))
     simp [hw, DiscretePath.sigIntRev]
 
 end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators
+
+variable {d N : ℕ}
+
+/-- **Chen splitting for the integral signature** (reversed-word form).  Splitting the outer
+integration at an arbitrary midpoint `u`: the reversed word `W` (head = outermost letter) splits
+as `W.take k` (outer part, integrated on `[u, t]` anchored at `u`) and `W.drop k` (inner part,
+on `[s, u]` anchored at `s`).  Valid for ALL real `s u t` (no ordering needed — everything is
+signed interval integrals). -/
+theorem DiscretePath.sigIntRev_chen (X : DiscretePath d N) :
+    ∀ (W : List (Fin d)) (s u t : ℝ),
+      X.sigIntRev s W t
+        = ∑ k ∈ Finset.range (W.length + 1),
+            X.sigIntRev u (W.take k) t * X.sigIntRev s (W.drop k) u := by
+  intro W
+  induction W with
+  | nil =>
+      intro s u t
+      simp [DiscretePath.sigIntRev]
+  | cons i W ih =>
+      intro s u t
+      have hsplit := intervalIntegral.integral_add_adjacent_intervals
+        (X.sigIntRev_intervalIntegrable s W i s u)
+        (X.sigIntRev_intervalIntegrable s W i u t)
+      have hcong : ∀ r, X.sigIntRev s W r * X.interpDeriv r i
+          = ∑ k ∈ Finset.range (W.length + 1),
+              X.sigIntRev s (W.drop k) u *
+                (X.sigIntRev u (W.take k) r * X.interpDeriv r i) := by
+        intro r
+        rw [ih s u r, Finset.sum_mul]
+        exact Finset.sum_congr rfl fun k _ => by ring
+      have hint : ∀ k ∈ Finset.range (W.length + 1), IntervalIntegrable
+          (fun r => X.sigIntRev s (W.drop k) u *
+            (X.sigIntRev u (W.take k) r * X.interpDeriv r i))
+          MeasureTheory.volume u t :=
+        fun k _ => (X.sigIntRev_intervalIntegrable u (W.take k) i u t).const_mul _
+      calc
+        X.sigIntRev s (i :: W) t =
+            (∫ r in s..u, X.sigIntRev s W r * X.interpDeriv r i) +
+              ∫ r in u..t, X.sigIntRev s W r * X.interpDeriv r i := by
+          show (∫ r in s..t, _) = _
+          rw [← hsplit]
+        _ = X.sigIntRev s (i :: W) u +
+            ∑ k ∈ Finset.range (W.length + 1),
+              X.sigIntRev s (W.drop k) u * X.sigIntRev u (i :: W.take k) t := by
+          congr 1
+          rw [intervalIntegral.integral_congr (fun r _ => hcong r),
+            intervalIntegral.integral_finsetSum hint]
+          exact Finset.sum_congr rfl fun k _ => by
+            rw [intervalIntegral.integral_const_mul]
+            rfl
+        _ = ∑ k ∈ Finset.range (W.length + 1 + 1),
+              X.sigIntRev u ((i :: W).take k) t *
+                X.sigIntRev s ((i :: W).drop k) u := by
+          conv_rhs => rw [Finset.sum_range_succ']
+          simp [List.take_succ_cons, List.drop_succ_cons, mul_comm, add_comm]
+          simp [DiscretePath.sigIntRev]
+
+/-- **Single-segment evaluation with endpoint parameter**: on segment `k`, anchored at the left
+node, the coefficient is `(∏ letters) · (t − k)^{|W|} / |W|!` — the signature of one straight
+segment.  Requires `t` in the closed segment. -/
+theorem DiscretePath.sigIntRev_segment (X : DiscretePath d N) (k : Fin N) :
+    ∀ (W : List (Fin d)) {t : ℝ},
+      t ∈ Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1) →
+      X.sigIntRev ((k : ℕ) : ℝ) W t
+        = (W.map (X.incr k)).prod * (t - ((k : ℕ) : ℝ)) ^ W.length
+            / (W.length.factorial : ℝ) := by
+  intro W
+  induction W with
+  | nil =>
+      intro t ht
+      simp [DiscretePath.sigIntRev]
+  | cons i W ih =>
+      intro t ht
+      have h_integrand :
+          (∫ r in ((k : ℕ) : ℝ)..t,
+            X.sigIntRev ((k : ℕ) : ℝ) W r * X.interpDeriv r i) =
+          ∫ r in ((k : ℕ) : ℝ)..t,
+            ((W.map (X.incr k)).prod *
+                (r - ((k : ℕ) : ℝ)) ^ W.length /
+                  (W.length.factorial : ℝ)) * X.incr k i := by
+        apply intervalIntegral.integral_congr_ae
+        filter_upwards [MeasureTheory.Measure.ae_ne MeasureTheory.volume
+          (((k : ℕ) : ℝ) + 1)] with r hrend
+        intro hr
+        rw [Set.uIoc_of_le ht.1] at hr
+        have hr_closed : r ∈ Set.Icc ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1) :=
+          ⟨hr.1.le, le_trans hr.2 ht.2⟩
+        have hr_open : r ∈ Set.Ioo ((k : ℕ) : ℝ) (((k : ℕ) : ℝ) + 1) :=
+          ⟨hr.1, lt_of_le_of_ne (le_trans hr.2 ht.2) hrend⟩
+        rw [ih hr_closed, X.interpDeriv_eq_on_segment k i hr_open]
+      calc
+        X.sigIntRev ((k : ℕ) : ℝ) (i :: W) t =
+            ∫ r in ((k : ℕ) : ℝ)..t,
+              X.sigIntRev ((k : ℕ) : ℝ) W r * X.interpDeriv r i := rfl
+        _ = ∫ r in ((k : ℕ) : ℝ)..t,
+            ((W.map (X.incr k)).prod *
+                (r - ((k : ℕ) : ℝ)) ^ W.length /
+                  (W.length.factorial : ℝ)) * X.incr k i := h_integrand
+        _ = ((W.map (X.incr k)).prod * X.incr k i /
+              (W.length.factorial : ℝ)) *
+            ∫ r in ((k : ℕ) : ℝ)..t,
+              (r - ((k : ℕ) : ℝ)) ^ W.length := by
+          rw [← intervalIntegral.integral_const_mul]
+          apply intervalIntegral.integral_congr
+          intro r _
+          ring
+        _ = ((W.map (X.incr k)).prod * X.incr k i /
+              (W.length.factorial : ℝ)) *
+            ((t - ((k : ℕ) : ℝ)) ^ (W.length + 1) / (W.length + 1)) := by
+          congr 1
+          rw [intervalIntegral.integral_comp_sub_right
+            (fun x : ℝ => x ^ W.length) ((k : ℕ) : ℝ)]
+          simp [integral_pow]
+        _ = (((i :: W).map (X.incr k)).prod *
+              (t - ((k : ℕ) : ℝ)) ^ (i :: W).length) /
+                ((i :: W).length.factorial : ℝ) := by
+          simp only [List.map_cons, List.prod_cons, List.length_cons]
+          rw [Nat.factorial_succ]
+          push_cast
+          have hfac : (W.length.factorial : ℝ) ≠ 0 := by positivity
+          have hsucc : (W.length : ℝ) + 1 ≠ 0 := by positivity
+          field_simp
+
+end LeanCode
