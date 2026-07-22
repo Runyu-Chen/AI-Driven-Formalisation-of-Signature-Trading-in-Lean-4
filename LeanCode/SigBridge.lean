@@ -191,6 +191,7 @@ theorem segExp_coeff (v : Fin d → ℝ) (M : ℕ) (w : FreeMonoid (Fin d))
 
 end LeanCode
 
+
 namespace LeanCode
 
 open scoped BigOperators
@@ -454,5 +455,139 @@ theorem DiscretePath.sigTrunc_stable (X : DiscretePath d N) (M : ℕ)
   have hlen := X.sigInt_eq_partialProd (FreeMonoid.length w) N le_rfl w (by rfl)
   rw [X.partialProd_all] at hM hlen
   exact hM.symm.trans (by simpa [sigFull] using hlen)
+
+end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators
+
+/-- **R7 (Def A.1, the genuine `T^(N)`).** The truncated tensor algebra as an actual subspace of
+`T(ℝ^d)`: elements supported on words of length `≤ N`.  (Until R7 the codebase carried only the
+dimension count `truncDim`; this is the space itself.) -/
+noncomputable def truncSubmodule (d N : ℕ) : Submodule ℝ (TensorAlg d) :=
+  Finsupp.supported ℝ ℝ {w : FreeMonoid (Fin d) | (FreeMonoid.toList w).length ≤ N}
+
+theorem mem_truncSubmodule_iff {d N : ℕ} (X : TensorAlg d) :
+    X ∈ truncSubmodule d N ↔ ∀ w : FreeMonoid (Fin d), N < (FreeMonoid.toList w).length → X w = 0 := by
+  change (↑X.support : Set (FreeMonoid (Fin d))) ⊆
+      {w | (FreeMonoid.toList w).length ≤ N} ↔ _
+  constructor
+  · intro h w hw
+    by_contra hX
+    have hwmem : w ∈ (X.support : Set (FreeMonoid (Fin d))) := by
+      simpa [Finsupp.mem_support_iff] using hX
+    have hle : (FreeMonoid.toList w).length ≤ N := h hwmem
+    omega
+  · intro h w hw
+    change (FreeMonoid.toList w).length ≤ N
+    by_contra hn
+    have hne : X w ≠ 0 := by simpa [Finsupp.mem_support_iff] using hw
+    exact hne (h w (by omega))
+
+/-- Truncation projection `π_N` : kill all coefficients above level `N`. -/
+noncomputable def truncProj (N : ℕ) {d : ℕ} (X : TensorAlg d) : TensorAlg d :=
+  Finsupp.filter (fun w => (FreeMonoid.toList w).length ≤ N) X
+
+@[simp] theorem truncProj_apply {d N : ℕ} (X : TensorAlg d) (w : FreeMonoid (Fin d)) :
+    truncProj N X w = if (FreeMonoid.toList w).length ≤ N then X w else 0 := by
+  exact Finsupp.filter_apply _ _ _
+
+theorem truncProj_mem {d N : ℕ} (X : TensorAlg d) : truncProj N X ∈ truncSubmodule d N := by
+  rw [mem_truncSubmodule_iff]
+  intro w hw
+  rw [truncProj_apply, if_neg]
+  omega
+
+theorem truncProj_of_mem {d N : ℕ} {X : TensorAlg d} (hX : X ∈ truncSubmodule d N) :
+    truncProj N X = X := by
+  ext w
+  rw [truncProj_apply]
+  by_cases hw : (FreeMonoid.toList w).length ≤ N
+  · rw [if_pos hw]
+  · rw [if_neg hw]
+    exact ((mem_truncSubmodule_iff X).mp hX w (by omega)).symm
+
+/-- The truncation projection is additive (with `truncProj_smul`: `π_N` is linear, as in the
+paper; needed downstream when `π_N` meets sums/expectations). -/
+theorem truncProj_add {d N : ℕ} (X Y : TensorAlg d) :
+    truncProj N (X + Y) = truncProj N X + truncProj N Y := by
+  ext w
+  simp only [truncProj_apply, Finsupp.add_apply]
+  by_cases hw : (FreeMonoid.toList w).length ≤ N <;> simp [hw]
+
+/-- The truncation projection commutes with scalar multiplication. -/
+theorem truncProj_smul {d N : ℕ} (c : ℝ) (X : TensorAlg d) :
+    truncProj N (c • X) = c • truncProj N X := by
+  ext w
+  simp only [truncProj_apply, Finsupp.smul_apply, smul_eq_mul]
+  by_cases hw : (FreeMonoid.toList w).length ≤ N <;> simp [hw]
+
+private def wordsLEEquiv (d N : ℕ) :
+    {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ N} ≃
+      (Σ k : Fin (N + 1), List.Vector (Fin d) k) where
+  toFun w := ⟨⟨(FreeMonoid.toList w.1).length, Nat.lt_succ_of_le w.2⟩,
+    ⟨FreeMonoid.toList w.1, rfl⟩⟩
+  invFun p := ⟨p.2.1, by
+    change p.2.1.length ≤ N
+    have h1 := p.2.2
+    have h2 := p.1.isLt
+    omega⟩
+  left_inv w := rfl
+  right_inv := by
+    rintro ⟨⟨k, hk⟩, ⟨v, hv⟩⟩
+    have hv' : v.length = k := hv
+    subst hv'
+    rfl
+
+/-- Words of length `≤ N` form a Fintype (length stratification). -/
+noncomputable instance wordsLEFintype (d N : ℕ) :
+    Fintype {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ N} :=
+  Fintype.ofEquiv _ (wordsLEEquiv d N).symm
+
+theorem card_words_le (d N : ℕ) :
+    Fintype.card {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ N} = truncDim d N := by
+  classical
+  rw [Fintype.card_congr (wordsLEEquiv d N)]
+  rw [Fintype.card_sigma]
+  simp_rw [card_words_len]
+  rw [Fin.sum_univ_eq_sum_range]
+  rfl
+
+/-- **R7 dimension theorem (Def A.1's dimension claim, now about the actual space):**
+`dim T^(N)(ℝ^d) = ∑_{k=0}^N d^k`. -/
+theorem finrank_truncSubmodule (d N : ℕ) :
+    Module.finrank ℝ (truncSubmodule d N) = truncDim d N := by
+  classical
+  calc
+    Module.finrank ℝ (truncSubmodule d N) =
+        Module.finrank ℝ
+          ({w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ N} →₀ ℝ) :=
+      (Finsupp.supportedEquivFinsupp
+        {w : FreeMonoid (Fin d) | (FreeMonoid.toList w).length ≤ N}).finrank_eq
+    _ = Fintype.card
+          {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ N} :=
+      Module.finrank_finsupp_self ℝ
+    _ = truncDim d N := card_words_le d N
+
+/-- **The paper's honest truncated signature `𝕏^{≤M}`** — the re-projected object (recall
+`sigTrunc` alone is the UNPROJECTED product of truncated exponentials, with spurious
+coefficients above level `M`; review R4 finding #3).  By `sigTrunc_stable` its coefficients
+below the cut agree with the full signature. -/
+noncomputable def DiscretePath.sigTruncProj (X : DiscretePath d N) (M : ℕ) : TensorAlg d :=
+  truncProj M (sigTrunc X M)
+
+theorem DiscretePath.sigTruncProj_mem (X : DiscretePath d N) (M : ℕ) :
+    X.sigTruncProj M ∈ truncSubmodule d M := by
+  exact truncProj_mem _
+
+@[simp] theorem DiscretePath.sigTruncProj_apply (X : DiscretePath d N) (M : ℕ)
+    (w : FreeMonoid (Fin d)) :
+    X.sigTruncProj M w
+      = if (FreeMonoid.toList w).length ≤ M then sigFull X w else 0 := by
+  rw [DiscretePath.sigTruncProj, truncProj_apply]
+  split_ifs with h
+  · exact X.sigTrunc_stable M w h
+  · rfl
 
 end LeanCode
