@@ -1,6 +1,8 @@
 -- Library root for the `LeanCode` package (Signature Trading formalization).
 -- Phase A — Appendix A algebraic layer (words, tensor algebra, shuffle).
 import LeanCode.WordTensor
+-- U1: shuffle combinatorics for the character proof
+import LeanCode.CharAlgebra
 -- Phase B — signature & analytic layer.
 import LeanCode.Shuffle
 import LeanCode.Signature
