@@ -109,17 +109,58 @@ axiom sig_universalApprox {ι : Type*} [TopologicalSpace ι] {K : Set ι} (hK : 
     {ε : ℝ} (hε : 0 < ε) :
     ∃ ℓ : SigDual d, ∀ x ∈ K, |φ x - pairL ℓ (sigFull (path x))| < ε
 
-/-- Tree-like equivalence of paths (Hambly–Lyons [HL10]); its definition needs rough-path
-theory, so we keep it opaque. -/
-axiom TreeLikeEquiv : DiscretePath d N → DiscretePath d N → Prop
+/-! ### B10 (Prop A.9, point separation [HL10]) — honest rendering (R12, 2026-07-23)
 
-/-- **B10 (Prop A.9, point separation [HL10]).** The full signature is a complete invariant:
-two paths have equal **full-order** signatures iff they are tree-like equivalent. (Stated on
-`sigFull`, not `∀ M, sigCoeff · M`: the latter is *too strong* — it also compares the spurious
-higher-degree data of the per-segment truncation, e.g. the 1-D two-segment paths `(1,0)` and
-`(½,½)` have equal full signature but differ at `M=1, w=[i,i]`.) -/
-axiom sig_separatesPoints (X Y : DiscretePath d N) :
-    sigFull X = sigFull Y ↔ TreeLikeEquiv X Y
+The former treatment was an opaque axiom pair (`axiom TreeLikeEquiv : … → Prop` +
+`axiom sig_separatesPoints : sigFull X = sigFull Y ↔ TreeLikeEquiv X Y`).  Review found it
+carried near-zero formal content: the opaque predicate is realizable as signature equality,
+making the axiom a tautology with no transmissible geometric meaning.  (An earlier audit
+additionally suspected falsity "without translation"; the final review corrected this — under
+[HL10]'s aligned-concatenation convention, translated paths ARE tree-like equivalent, so the
+old axiom was opaque and unverified but not false on that basis.  The deletion is motivated by
+content-vacuity alone.)  Both axioms are now DELETED.  Replacement: we *define* the
+signature-kernel equivalence (`SigEquiv`, a formal surrogate — the identification with [HL10]
+tree-like equivalence is cited, not formalized), and prove the machine-checked
+translation-invariance component of Prop A.9 (`sigEquiv_translate`); the hard [HL10] uniqueness
+theorem itself is no longer represented in Lean — rough-path machinery we deliberately do not
+build.
+Axiom-ledger effect: custom axioms **in Signature.lean** 5 → 3 (codebase total: 4, the fourth
+being `geomRoughPath_shuffle` in SigBridge.lean, dual-reviewed true). -/
+
+/-- Translation of a discrete path by a constant vector `c`. -/
+def DiscretePath.translate (X : DiscretePath d N) (c : Fin d → ℝ) : DiscretePath d N where
+  pts := fun k i => X.pts k i + c i
+
+@[simp] theorem DiscretePath.incr_translate (X : DiscretePath d N) (c : Fin d → ℝ) :
+    (X.translate c).incr = X.incr := by
+  funext k i
+  simp [DiscretePath.incr, DiscretePath.translate]
+
+theorem sigTrunc_translate (X : DiscretePath d N) (c : Fin d → ℝ) (M : ℕ) :
+    sigTrunc (X.translate c) M = sigTrunc X M := by
+  simp [sigTrunc]
+
+theorem sigFull_translate (X : DiscretePath d N) (c : Fin d → ℝ) :
+    sigFull (X.translate c) = sigFull X := by
+  funext w
+  simp [sigFull, sigTrunc_translate]
+
+/-- **Signature-kernel equivalence** (formal surrogate for Prop A.9's relation): the equivalence
+the (full-order) signature induces on discrete paths.  By [HL10] (cited, not formalized) this
+coincides, for the underlying continuous paths, with tree-like equivalence (which, under HL10's
+aligned-concatenation convention, already absorbs translation). -/
+def SigEquiv (X Y : DiscretePath d N) : Prop := sigFull X = sigFull Y
+
+theorem sigEquiv_equivalence : Equivalence (@SigEquiv d N) :=
+  ⟨fun _ => rfl, fun h => h.symm, fun h₁ h₂ => h₁.trans h₂⟩
+
+/-- **The machine-checked translation-invariance component of Prop A.9**: translations are
+signature-equivalent (the signature only sees increments).  The paper's "unique up to tree-like
+equivalence and translation" thus has its "translation" clause genuinely proved; the tree-like
+directions remain cited-only. -/
+theorem sigEquiv_translate (X : DiscretePath d N) (c : Fin d → ℝ) :
+    SigEquiv X (X.translate c) :=
+  (sigFull_translate X c).symm
 
 /-! ## Layer 2 — closing the loop: Lemma A.8 for the genuine signature -/
 
