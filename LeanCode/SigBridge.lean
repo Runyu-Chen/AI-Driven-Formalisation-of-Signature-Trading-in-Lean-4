@@ -591,3 +591,170 @@ theorem DiscretePath.sigTruncProj_mem (X : DiscretePath d N) (M : ℕ) :
   · rfl
 
 end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators ENNReal
+
+variable {d N : ℕ}
+
+/-- `ℓ∞` norm (extended-valued) of the level-`k` part of a tensor: sup of `‖A w‖ₑ` over words of
+length exactly `k`.  One valid choice of level norm for the [LCL07] metric. -/
+noncomputable def levelENorm (k : ℕ) {d : ℕ} (A : TensorAlg d) : ℝ≥0∞ :=
+  ⨆ w : {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length = k}, ‖A w.1‖ₑ
+
+@[simp] theorem levelENorm_zero (k d : ℕ) : levelENorm k (0 : TensorAlg d) = 0 := by
+  refine le_antisymm (iSup_le fun w => ?_) bot_le
+  have hz : (0 : TensorAlg d) w.1 = 0 := rfl
+  rw [hz, enorm_zero]
+
+/-- Partition-supremum variation sum for a two-parameter cost `Ψ(tᵢ, tᵢ₊₁)` (the two-parameter
+analogue of `pVarSum`; monotone ℕ-sequences encode partitions).  Monotone sequences allow repeated
+points; for functionals with non-vanishing positive-level diagonal the supremum is `∞`, so the
+induced membership silently forces a unit diagonal — a paper-consistent strengthening
+(multiplicative functionals have unit diagonal). -/
+noncomputable def varSum₂ (Ψ : ℝ → ℝ → ℝ≥0∞) (s : Set ℝ) : ℝ≥0∞ :=
+  ⨆ q : ℕ × { u : ℕ → ℝ // Monotone u ∧ ∀ i, u i ∈ s },
+    ∑ i ∈ Finset.range q.1, Ψ (q.2.1 i) (q.2.1 (i + 1))
+
+@[simp] theorem varSum₂_zero (s : Set ℝ) : varSum₂ (fun _ _ => 0) s = 0 := by
+  refine le_antisymm (iSup_le fun q => ?_) bot_le
+  simp
+
+/-- **[LCL07] Def 1.5 (inhomogeneous p-variation distance), levelwise form**: for levels
+`1 ≤ k ≤ Nlev`, the level-`k` piece is `(sup_P ∑ ‖(Φ−Ψ)ₖ(tᵢ,tᵢ₊₁)‖^{p/k})^{k/p}`; the distance
+is the max (⨆) over levels.  ⚠ For `p < 1` (`⌊p⌋₊ = 0`) the level range is empty and the distance
+is identically `0` — junk regime, paper assumes `p ≥ 1`. -/
+noncomputable def roughDist (p : ℝ) (Nlev : ℕ) {d : ℕ}
+    (Φ Ψ : ℝ → ℝ → TensorAlg d) (s : Set ℝ) : ℝ≥0∞ :=
+  ⨆ k ∈ Finset.Icc 1 Nlev,
+    (varSum₂ (fun a b => levelENorm k (Φ a b - Ψ a b) ^ (p / (k : ℝ))) s) ^ ((k : ℝ) / p)
+
+theorem roughDist_self (p : ℝ) (hp : 0 < p) (Nlev : ℕ) {d : ℕ}
+    (Φ : ℝ → ℝ → TensorAlg d) (s : Set ℝ) : roughDist p Nlev Φ Φ s = 0 := by
+  simp only [roughDist, ENNReal.iSup_eq_zero]
+  intro k
+  by_cases hk : k ∈ Finset.Icc 1 Nlev
+  · simp only [Finset.mem_Icc] at hk
+    have hkpos : 0 < (k : ℝ) := by exact_mod_cast (lt_of_lt_of_le Nat.zero_lt_one hk.1)
+    have hpk : 0 < p / (k : ℝ) := div_pos hp hkpos
+    have hkp : 0 < (k : ℝ) / p := div_pos hkpos hp
+    simp [hk, hpk, hkp, ENNReal.zero_rpow_of_pos]
+  · simp [hk]
+
+/-- Two-parameter TRUNCATED signature functional of a PL path: the `T^(M)`-valued map
+`(s, t) ↦ 𝕏^{≤M}_{s,t}` (coefficients `sigInt`, cut above level `M`).  This is the object
+Def A.6 takes the closure of (for `M = ⌊p⌋`). -/
+noncomputable def DiscretePath.sigIntTrunc (X : DiscretePath d N) (M : ℕ) (s t : ℝ) :
+    TensorAlg d :=
+  Finsupp.indicator
+    ((@Finset.univ {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ M} _).map
+      (Function.Embedding.subtype fun w => (FreeMonoid.toList w).length ≤ M))
+    (fun w _ => X.sigInt s t w)
+
+@[simp] theorem DiscretePath.sigIntTrunc_apply (X : DiscretePath d N) (M : ℕ) (s t : ℝ)
+    (w : FreeMonoid (Fin d)) :
+    X.sigIntTrunc M s t w
+      = if (FreeMonoid.toList w).length ≤ M then X.sigInt s t w else 0 := by
+  classical
+  rw [DiscretePath.sigIntTrunc, Finsupp.indicator_apply]
+  by_cases hw : (FreeMonoid.toList w).length ≤ M
+  · have hmem : w ∈
+        (@Finset.univ {v : FreeMonoid (Fin d) // (FreeMonoid.toList v).length ≤ M} _).map
+          (Function.Embedding.subtype fun v => (FreeMonoid.toList v).length ≤ M) :=
+      Finset.mem_map.mpr ⟨⟨w, hw⟩, Finset.mem_univ _, rfl⟩
+    simp [hw, hmem]
+  · have hmem : w ∉
+        (@Finset.univ {v : FreeMonoid (Fin d) // (FreeMonoid.toList v).length ≤ M} _).map
+          (Function.Embedding.subtype fun v => (FreeMonoid.toList v).length ≤ M) := by
+      intro hmem
+      rcases Finset.mem_map.mp hmem with ⟨v, _, hv⟩
+      exact hw (hv ▸ v.2)
+    simp [hw, hmem]
+
+/-- Generator set of Def A.6, **repaired twice** (reviews R8 rounds 1–2): truncated signature
+functionals of piecewise-linear paths **up to affine time change** `t ↦ lam·t + c`, `lam ≥ 0`
+(= uniform-mesh PL paths with arbitrary mesh `1/lam` and offset — the mesh refines arbitrarily
+inside any window, so the round-1 non-density counterexamples (t², zero-Lévy-area) do not apply;
+the fixed integer-knot version was provably not dense).  Affine — not general continuous
+monotone — time changes, because a singular (Cantor-staircase) monotone change would ENLARGE the
+class beyond PL/smooth signatures at `p = 1` (round-2 finding).  The classical density of
+uniform-mesh PL signatures among smooth-path signatures is cited, not formalized. -/
+def IsPLSigFunctional (M : ℕ) {d : ℕ} (Φ : ℝ → ℝ → TensorAlg d) : Prop :=
+  ∃ (n : ℕ) (X : DiscretePath d n) (lam c : ℝ), 0 ≤ lam ∧
+    Φ = fun s t => X.sigIntTrunc M (lam * s + c) (lam * t + c)
+
+/-- **R8 (Def A.6, repaired).** Geometric p-rough paths over `s`: two-parameter
+`T^(⌊p⌋)`-valued, level-0-normalized, unit-diagonal functionals that are ε-approximable by
+(time-changed) PL signature functionals in the [LCL07] p-variation distance.
+The structural conditions (support / normalization / diagonal) restrict membership to honest
+truncated multiplicative-functional candidates — without them the distance (blind to level 0 and
+levels > ⌊p⌋) would admit junk-decorated members (review R8, BLOCKER-2); the unit diagonal also
+makes the monotone-sequence encoding of partitions exact for members (repeated points cost 0).
+**Domain = the ordered simplex** (paper's Δ_T): all structural conditions and the distance
+sample only pairs `a ≤ b`; values of `Φ` at `a > b` are out of scope and carry no meaning
+(round-2 finding: the distance cannot observe reverse pairs, so constraining them would be
+vacuous pretense — instead they are declared irrelevant).
+⚠ Junk regime: for `p < 1`, `⌊p⌋₊ = 0`, the distance is identically `0` and the
+ε-condition is vacuous — the paper's standing assumption is `p ≥ 1`; use only there.
+Paper instance: `s = Set.Icc 0 T`. -/
+def GeomRoughPathOn (p : ℝ) {d : ℕ} (s : Set ℝ) : Set (ℝ → ℝ → TensorAlg d) :=
+  {Φ | (∀ a ∈ s, ∀ b ∈ s, a ≤ b → Φ a b ∈ truncSubmodule d ⌊p⌋₊)
+     ∧ (∀ a ∈ s, ∀ b ∈ s, a ≤ b → Φ a b 1 = 1)
+     ∧ (∀ a ∈ s, Φ a a = 1)
+     ∧ ∀ ε : ℝ≥0∞, 0 < ε →
+         ∃ Ψ, IsPLSigFunctional (⌊p⌋₊ : ℕ) Ψ ∧ roughDist p ⌊p⌋₊ Φ Ψ s < ε}
+
+/-- Level-0 coefficient of the integral signature is `1` (for every `s t`). -/
+@[simp] theorem DiscretePath.sigInt_one (X : DiscretePath d N) (s t : ℝ) :
+    X.sigInt s t 1 = 1 := by
+  simp [DiscretePath.sigInt, DiscretePath.sigIntRev]
+
+/-- The truncated signature functional is supported in `T^(M)`. -/
+theorem DiscretePath.sigIntTrunc_mem_trunc (X : DiscretePath d N) (M : ℕ) (s t : ℝ) :
+    X.sigIntTrunc M s t ∈ truncSubmodule d M := by
+  rw [mem_truncSubmodule_iff]
+  intro w hw
+  rw [DiscretePath.sigIntTrunc_apply, if_neg]
+  omega
+
+/-- Level-0 normalization of the truncated signature functional. -/
+@[simp] theorem DiscretePath.sigIntTrunc_empty (X : DiscretePath d N) (M : ℕ) (s t : ℝ) :
+    X.sigIntTrunc M s t 1 = 1 := by
+  simp [DiscretePath.sigIntTrunc_apply]
+
+/-- Unit diagonal: `𝕏^{≤M}_{a,a} = 1` (the algebra unit of `TensorAlg`). -/
+theorem DiscretePath.sigIntTrunc_diagonal (X : DiscretePath d N) (M : ℕ) (a : ℝ) :
+    X.sigIntTrunc M a a = 1 := by
+  classical
+  ext w
+  rw [DiscretePath.sigIntTrunc_apply, DiscretePath.sigInt_same]
+  simp only [MonoidAlgebra.one_def, Finsupp.single_apply]
+  by_cases hwM : (FreeMonoid.toList w).length ≤ M
+  · rw [if_pos hwM]
+    simp only [eq_comm]
+  · rw [if_neg hwM]
+    have hw : w ≠ 1 := by
+      intro hw
+      subst w
+      simp at hwM
+    simp [Ne.symm hw]
+
+/-- **R11 (Remark A.4, repaired).** For `1 ≤ p` (the paper's regime — for `p < 1` the ambient
+set degenerates, see `GeomRoughPathOn`), the truncated signature of a piecewise-linear path is a
+geometric p-rough path: it satisfies the structural conditions and is its own generator (time
+change `id`), at distance zero. -/
+theorem DiscretePath.sigIntTrunc_mem_geomRoughPathOn (X : DiscretePath d N)
+    {p : ℝ} (hp : 1 ≤ p) (s : Set ℝ) :
+    (fun a b => X.sigIntTrunc ⌊p⌋₊ a b) ∈ GeomRoughPathOn p s := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · exact fun a _ b _ _ => X.sigIntTrunc_mem_trunc _ _ _
+  · exact fun a _ b _ _ => X.sigIntTrunc_empty _ _ _
+  · exact fun a _ => X.sigIntTrunc_diagonal _ _
+  · intro ε hε
+    refine ⟨fun a b => X.sigIntTrunc ⌊p⌋₊ a b, ?_, ?_⟩
+    · exact ⟨N, X, 1, 0, zero_le_one, by funext s t; simp⟩
+    · rw [roughDist_self p (by linarith : (0 : ℝ) < p)]
+      exact hε
+
+end LeanCode
