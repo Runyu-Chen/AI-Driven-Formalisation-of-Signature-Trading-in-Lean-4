@@ -10,6 +10,8 @@ import LeanCode.Signature
 import LeanCode.RoughPath
 -- R6 bridge: sigInt = sigFull ammunition
 import LeanCode.SigBridge
+-- U1: axiom-free proof of the shuffle-character property
+import LeanCode.CharProof
 -- Toolchain demo: Markowitz mean-variance optimality (paper's N = 0 case).
 import LeanCode.Markowitz2
 import LeanCode.LeadLag

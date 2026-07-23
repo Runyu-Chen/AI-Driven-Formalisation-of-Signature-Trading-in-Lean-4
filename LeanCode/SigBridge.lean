@@ -847,39 +847,4 @@ axiom geomRoughPath_shuffle {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
     (huv : (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ ⌊p⌋₊) :
     pairL (shuffleSingle u v) (fun w => Φ a b w) = Φ a b u * Φ a b v
 
-/-- **PL instance of the rehomed A.8 (provable).**  For the truncated PL signature functional the
-truncated character property holds — via `sigInt_eq_sigFull` all involved coefficients (of `u`,
-`v`, and every shuffle interleaving, all of length ≤ M) are `sigFull` coefficients, and `sigFull`
-is a character (`sig_isSigChar`).  This witnesses that the `geomRoughPath_shuffle` axiom is true
-on the generator set. -/
-theorem DiscretePath.sigIntTrunc_truncChar (X : DiscretePath d N) (M : ℕ)
-    (u v : FreeMonoid (Fin d))
-    (huv : (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ M) :
-    pairL (shuffleSingle u v) (fun w => X.sigIntTrunc M 0 ((N : ℕ) : ℝ) w)
-      = X.sigIntTrunc M 0 ((N : ℕ) : ℝ) u
-          * X.sigIntTrunc M 0 ((N : ℕ) : ℝ) v := by
-  have hu : X.sigIntTrunc M 0 ((N : ℕ) : ℝ) u = sigFull X u := by
-    rw [DiscretePath.sigIntTrunc_apply, if_pos (by omega),
-      DiscretePath.sigInt_eq_sigFull]
-  have hv : X.sigIntTrunc M 0 ((N : ℕ) : ℝ) v = sigFull X v := by
-    rw [DiscretePath.sigIntTrunc_apply, if_pos (by omega),
-      DiscretePath.sigInt_eq_sigFull]
-  calc
-    pairL (shuffleSingle u v) (fun w => X.sigIntTrunc M 0 ((N : ℕ) : ℝ) w)
-        = ((shuffle (FreeMonoid.toList u) (FreeMonoid.toList v)).map
-            (fun w => X.sigIntTrunc M 0 ((N : ℕ) : ℝ) (FreeMonoid.ofList w))).sum := by
-          rw [pairL_shuffleSingle]
-    _ = ((shuffle (FreeMonoid.toList u) (FreeMonoid.toList v)).map
-            (fun w => sigFull X (FreeMonoid.ofList w))).sum := by
-          apply congrArg List.sum
-          apply List.map_congr_left
-          intro w hw
-          rw [DiscretePath.sigIntTrunc_apply, if_pos, DiscretePath.sigInt_eq_sigFull]
-          simpa [shuffle_length _ _ w hw] using huv
-    _ = pairL (shuffleSingle u v) (sigFull X) := by
-          rw [pairL_shuffleSingle]
-    _ = sigFull X u * sigFull X v := sig_isSigChar X u v
-    _ = X.sigIntTrunc M 0 ((N : ℕ) : ℝ) u
-          * X.sigIntTrunc M 0 ((N : ℕ) : ℝ) v := by rw [hu, hv]
-
 end LeanCode

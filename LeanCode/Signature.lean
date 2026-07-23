@@ -9,7 +9,7 @@ Definitions only (the "skeleton"; see `PHASE_B.md`). The geometric/PL signature 
 via **Chen's identity**: the signature of a piecewise-linear path is the (ordered) product
 of the *tensor exponentials* of its segment increments. Using the genuine iterated-integral
 (piecewise-linear) branch — not raw iterated sums — is what makes the signature satisfy the
-*shuffle* relation (`IsSigChar`), which is declared as an axiom downstream (Layer 2).
+*shuffle* relation (`IsSigChar`), proved downstream in `CharProof.lean` (U1).
 
 * `DiscretePath d N` — a path through `N+1` nodes (B1).
 * `segExp` — truncated tensor exponential of one straight segment.
@@ -124,8 +124,10 @@ tree-like equivalence is cited, not formalized), and prove the machine-checked
 translation-invariance component of Prop A.9 (`sigEquiv_translate`); the hard [HL10] uniqueness
 theorem itself is no longer represented in Lean — rough-path machinery we deliberately do not
 build.
-Axiom-ledger effect: custom axioms **in Signature.lean** 5 → 3 (codebase total: 4, the fourth
-being `geomRoughPath_shuffle` in SigBridge.lean, dual-reviewed true). -/
+Axiom-ledger effect (R12): custom axioms **in Signature.lean** 5 → 3.  Post-U1 (2026-07-23,
+`sig_isSigChar` proved and deleted): **2 in Signature.lean** (`sig_factorial_bound`,
+`sig_universalApprox`); codebase total **3** (plus `geomRoughPath_shuffle` in SigBridge.lean,
+dual-reviewed true). -/
 
 /-- Translation of a discrete path by a constant vector `c`. -/
 def DiscretePath.translate (X : DiscretePath d N) (c : Fin d → ℝ) : DiscretePath d N where
@@ -162,28 +164,10 @@ theorem sigEquiv_translate (X : DiscretePath d N) (c : Fin d → ℝ) :
     SigEquiv X (X.translate c) :=
   (sigFull_translate X c).symm
 
-/-! ## Layer 2 — closing the loop: Lemma A.8 for the genuine signature -/
-
-/-- **Layer 2 (Chen's identity).** The genuine (geometric / piecewise-linear) **full-order**
-signature `sigFull X` is a character of the shuffle algebra. Classically true on PL paths
-(iterated integration by parts / group-likeness of tensor-exponential products), but a Lean
-proof needs the shuffle Hopf-algebra machinery absent from Mathlib, so we axiomatize it.
-
-**This statement is TRUE** (unlike the previous `IsSigChar (sigCoeff X M)`, which was *false* for
-finite `M`: the truncated product fails shuffle at total degree `> M`). We state it on `sigFull`,
-where each word is read at a high-enough truncation, so the shuffle identity genuinely holds. It
-remains an axiom only because the Chen/shuffle identity is not yet mechanized — a machinery gap,
-not a soundness gap. -/
-axiom sig_isSigChar (X : DiscretePath d N) : IsSigChar (sigFull X)
-
-/-- **Lemma A.8 for the genuine signature.** Pairing turns the shuffle product into ordinary
-multiplication on the actual (full-order) path signature: `⟨ℓ₁,𝕏⟩·⟨ℓ₂,𝕏⟩ = ⟨ℓ₁⧢ℓ₂,𝕏⟩`.
-Immediate from the algebraic skeleton `pairL_shuffleAlg` (proved, 0 axiom) applied to the (now
-true) `sig_isSigChar`. -/
-theorem lemA8_sig (X : DiscretePath d N) (l₁ l₂ : SigDual d) :
-    pairL l₁ (sigFull X) * pairL l₂ (sigFull X)
-      = pairL (shuffleAlg l₁ l₂) (sigFull X) :=
-  pairL_shuffleAlg (sig_isSigChar X) l₁ l₂
+/-! Layer 2 upgrade (U1, 2026-07-23):
+`sig_isSigChar` is now a THEOREM — see CharProof.lean.  The axiom is deleted; the
+character property of the PL signature is proved via the shuffle-bialgebra route
+(deconcatenation law + convolution closure + segment induction). -/
 
 /-! ### B6 (Example A.3, level-1) — proof of the discrete base case
 
@@ -511,7 +495,8 @@ theorem sig_baseCase (X : DiscretePath d N) (M : ℕ) (hM : 1 ≤ M) (i : Fin d)
 /-! ### Group-like structure of the genuine signature (= "rough-path signature")
 
 The signature's algebraic rough-path structure is `IsGroupLike` (unital + character). We
-**prove** the unital half here; multiplicativity stays the `sig_isSigChar` axiom (Chen). -/
+**prove** the unital half here; multiplicativity is the `sig_isSigChar` theorem in
+`CharProof.lean` (U1). -/
 
 /-- The genuine signature is **unital**: its empty-word coefficient is `1` (the augmentation
 part of group-like). Proved via `aug_prod`/`aug_segExp`. -/
@@ -537,12 +522,6 @@ theorem sig_baseCase_full (X : DiscretePath d N) (i : Fin d) :
   show sigCoeff X (FreeMonoid.length (FreeMonoid.of i)) (FreeMonoid.of i) = _
   rw [FreeMonoid.length_of]
   exact sig_baseCase X 1 (le_refl 1) i
-
-/-- **The genuine (full-order) signature is group-like** (= a rough-path signature): unital
-(`sig_unital_full`, **proved**) together with the character property (`sig_isSigChar`, now a
-**true** axiom / Chen's identity). So unitality is a theorem; only multiplicativity is axiomatized. -/
-theorem sig_isGroupLike (X : DiscretePath d N) : IsGroupLike (sigFull X) :=
-  ⟨sig_unital_full X, sig_isSigChar X⟩
 
 /-! ## Part D — Analytic rough-path scaffolding (A.4–A.7)
 
@@ -575,13 +554,6 @@ theorem pVar_one_eq_totalVar (X : DiscretePath d N) : pVar 1 X = totalVar X := b
 `sigIntTrunc_mem_geomRoughPathOn` (R11); the rehomed A.8 lives in
 `geomRoughPath_shuffle` (R10). This predicate only records the algebraic group-like property. -/
 def IsGeomRoughPathSig (X : FreeMonoid (Fin d) → ℝ) : Prop := IsGroupLike X
-
-/-- **DEPRECATED shadow** (kept for compatibility): the genuine Def A.6 space is
-`GeomRoughPathOn` (SigBridge.lean, R8); the genuine Remark A.4 is
-`sigIntTrunc_mem_geomRoughPathOn` (R11); the rehomed A.8 lives in
-`geomRoughPath_shuffle` (R10). This predicate only records the algebraic group-like property. -/
-theorem sigFull_isGeomRoughPathSig (X : DiscretePath d N) :
-    IsGeomRoughPathSig (sigFull X) := sig_isGroupLike X
 
 /-! ### A.7 (Extension Theorem, [LCL07] Thm 3.7) — cited, NOT formalized
 
