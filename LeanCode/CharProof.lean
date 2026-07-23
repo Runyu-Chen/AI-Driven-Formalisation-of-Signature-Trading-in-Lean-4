@@ -304,3 +304,163 @@ theorem DiscretePath.sigIntTrunc_truncChar (X : DiscretePath d N) (M : ℕ)
           * X.sigIntTrunc M 0 ((N : ℕ) : ℝ) v := by rw [hu, hv]
 
 end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators
+
+private lemma coeff_finsetSum_A12 {d : ℕ} {ι : Type*} (s : Finset ι)
+    (f : ι → TensorAlg d) (w : FreeMonoid (Fin d)) :
+    (∑ i ∈ s, f i) w = ∑ i ∈ s, f i w :=
+  Finsupp.finsetSum_apply s f w
+
+private lemma coeff_smul_A12 {d : ℕ} (c : ℝ) (a : TensorAlg d)
+    (w : FreeMonoid (Fin d)) : (c • a) w = c * a w :=
+  Finsupp.smul_apply c a w
+
+private lemma list_prod_le_pow_of_nonneg (l : List ℝ) (c : ℝ) (hc : 0 ≤ c)
+    (h : ∀ x ∈ l, 0 ≤ x ∧ x ≤ c) : l.prod ≤ c ^ l.length := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+      have ha := h a (by simp)
+      have hl : ∀ x ∈ l, 0 ≤ x ∧ x ≤ c := by
+        intro x hx
+        exact h x (by simp [hx])
+      rw [List.prod_cons, List.length_cons, pow_succ']
+      exact mul_le_mul ha.2 (ih hl) (List.prod_nonneg fun x hx => (hl x hx).1) hc
+
+/-- Above its truncation level the segment exponential has zero coefficients. -/
+theorem segExp_coeff_zero_of_lt {d : ℕ} (v : Fin d → ℝ) {M : ℕ} {w : FreeMonoid (Fin d)}
+    (h : M < (FreeMonoid.toList w).length) : segExp v M w = 0 := by
+  rw [segExp, coeff_finsetSum_A12]
+  apply Finset.sum_eq_zero
+  intro n hn
+  rw [coeff_smul_A12, letterSum_pow_coeff]
+  have hnM : n ≤ M := by
+    simp only [Finset.mem_range] at hn
+    omega
+  rw [if_neg (by omega)]
+  simp
+
+/-- Per-segment coefficient bound: `|⟨w, exp_{≤M}(v)⟩| ≤ (ℓ¹ v)^{|w|} / |w|!`
+(valid at EVERY word — above the truncation the coefficient is zero). -/
+theorem abs_segExp_coeff_le {d : ℕ} (v : Fin d → ℝ) (M : ℕ) (w : FreeMonoid (Fin d)) :
+    |segExp v M w| ≤ (∑ i, |v i|) ^ (FreeMonoid.toList w).length
+      / ((FreeMonoid.toList w).length.factorial : ℝ) := by
+  by_cases h : (FreeMonoid.toList w).length ≤ M
+  · rw [segExp_coeff v M w h, abs_div]
+    have habs :
+        |((FreeMonoid.toList w).map v).prod|
+          = ((FreeMonoid.toList w).map fun i => |v i|).prod := by
+      induction FreeMonoid.toList w with
+      | nil => simp
+      | cons i l ih => simp [ih, abs_mul]
+    rw [habs, abs_of_nonneg (Nat.cast_nonneg _)]
+    apply (div_le_div_iff_of_pos_right (by positivity)).2
+    have hprod := list_prod_le_pow_of_nonneg
+      ((FreeMonoid.toList w).map fun i => |v i|) (∑ i, |v i|)
+      (Finset.sum_nonneg fun i _ => abs_nonneg (v i)) (by
+        intro x hx
+        obtain ⟨i, _, rfl⟩ := List.mem_map.mp hx
+        constructor
+        · exact abs_nonneg (v i)
+        · exact Finset.single_le_sum
+            (fun j _ => abs_nonneg (v j)) (Finset.mem_univ i))
+    simpa only [List.length_map] using hprod
+  · rw [segExp_coeff_zero_of_lt v (by omega), abs_zero]
+    positivity
+
+/-- Binomial finisher (PRE-FLIGHT VERIFIED verbatim today — copy as is). -/
+theorem sum_div_factorial_binomial (c S : ℝ) (n : ℕ) :
+    ∑ k ∈ Finset.range (n + 1),
+      c ^ k / (k.factorial : ℝ) * (S ^ (n - k) / ((n - k).factorial : ℝ))
+      = (c + S) ^ n / (n.factorial : ℝ) := by
+  rw [add_pow, Finset.sum_div]
+  refine Finset.sum_congr rfl fun k hk => ?_
+  have hkn : k ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
+  have key : ((n.choose k : ℝ)) * (k.factorial : ℝ) * ((n - k).factorial : ℝ)
+      = (n.factorial : ℝ) := by
+    exact_mod_cast Nat.choose_mul_factorial_mul_factorial hkn
+  have hk0 : (k.factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr k.factorial_ne_zero
+  have hnk0 : ((n - k).factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (n - k).factorial_ne_zero
+  have hn0 : (n.factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr n.factorial_ne_zero
+  field_simp
+  linear_combination (-(c ^ k * S ^ (n - k))) * key
+
+/-- Segment-list induction: coefficient of the ordered product of truncated exponentials is
+dominated by the 1-D exponential of the total ℓ¹ mass. -/
+theorem abs_prod_segExp_coeff_le {d : ℕ} (vs : List (Fin d → ℝ)) (M : ℕ)
+    (w : FreeMonoid (Fin d)) :
+    |(((vs.map fun v => segExp v M).prod : TensorAlg d)) w|
+      ≤ ((vs.map fun v => ∑ i, |v i|).sum) ^ (FreeMonoid.toList w).length
+        / ((FreeMonoid.toList w).length.factorial : ℝ) := by
+  induction vs generalizing w with
+  | nil =>
+      simp only [List.map_nil, List.prod_nil, List.sum_nil]
+      by_cases hw : w = 1
+      · subst w
+        simp [MonoidAlgebra.one_def]
+      · rw [show (1 : TensorAlg d) w = 0 by simp [MonoidAlgebra.one_def, hw], abs_zero]
+        positivity
+  | cons v vs ih =>
+      let L := FreeMonoid.toList w
+      let n := L.length
+      let c : ℝ := ∑ i, |v i|
+      let S : ℝ := (vs.map fun x => ∑ i, |x i|).sum
+      change
+        |((segExp v M * (vs.map fun x => segExp x M).prod : TensorAlg d) w)|
+          ≤ (c + S) ^ n / (n.factorial : ℝ)
+      rw [coeff_mul_split]
+      calc
+        |∑ k ∈ Finset.range (n + 1),
+            segExp v M (FreeMonoid.ofList (L.take k))
+              * ((vs.map fun x => segExp x M).prod : TensorAlg d)
+                  (FreeMonoid.ofList (L.drop k))|
+            ≤ ∑ k ∈ Finset.range (n + 1),
+                |segExp v M (FreeMonoid.ofList (L.take k))
+                  * ((vs.map fun x => segExp x M).prod : TensorAlg d)
+                      (FreeMonoid.ofList (L.drop k))| := by
+              exact Finset.abs_sum_le_sum_abs _ _
+        _ = ∑ k ∈ Finset.range (n + 1),
+              |segExp v M (FreeMonoid.ofList (L.take k))|
+                * |((vs.map fun x => segExp x M).prod : TensorAlg d)
+                    (FreeMonoid.ofList (L.drop k))| := by
+              apply Finset.sum_congr rfl
+              intro k hk
+              rw [abs_mul]
+        _ ≤ ∑ k ∈ Finset.range (n + 1),
+              c ^ k / (k.factorial : ℝ)
+                * (S ^ (n - k) / ((n - k).factorial : ℝ)) := by
+              apply Finset.sum_le_sum
+              intro k hk
+              have hkn : k ≤ n := by
+                exact Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
+              have hseg :
+                  |segExp v M (FreeMonoid.ofList (L.take k))|
+                    ≤ c ^ k / (k.factorial : ℝ) := by
+                simpa only [FreeMonoid.toList_ofList, List.length_take,
+                  n, c, Nat.min_eq_left hkn] using
+                    abs_segExp_coeff_le v M (FreeMonoid.ofList (L.take k))
+              have hrest :
+                  |((vs.map fun x => segExp x M).prod : TensorAlg d)
+                      (FreeMonoid.ofList (L.drop k))|
+                    ≤ S ^ (n - k) / ((n - k).factorial : ℝ) := by
+                simpa only [FreeMonoid.toList_ofList, List.length_drop, n, L, S] using
+                  ih (FreeMonoid.ofList (L.drop k))
+              exact mul_le_mul hseg hrest (abs_nonneg _) (by positivity)
+        _ = (c + S) ^ n / (n.factorial : ℝ) :=
+          sum_div_factorial_binomial c S n
+
+theorem sig_factorial_bound {d N : ℕ} (X : DiscretePath d N) (M : ℕ) (w : FreeMonoid (Fin d)) :
+    |sigCoeff X M w| ≤ totalVar X ^ (FreeMonoid.toList w).length
+      / ((FreeMonoid.toList w).length.factorial : ℝ) := by
+  unfold sigCoeff sigTrunc
+  have hmass :
+      ((List.finRange N).map fun k => ∑ i, |X.incr k i|).sum = totalVar X := by
+    rw [← List.ofFn_eq_map, List.sum_ofFn]
+    rfl
+  simpa [List.map_map, Function.comp_def, hmass] using
+    abs_prod_segExp_coeff_le ((List.finRange N).map X.incr) M w
+
+end LeanCode

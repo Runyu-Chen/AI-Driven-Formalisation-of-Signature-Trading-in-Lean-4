@@ -67,12 +67,8 @@ def totalVar (X : DiscretePath d N) : ℝ :=
 
 -- **B6 (Example A.3, level-1)** is now a *proved theorem* `sig_baseCase` (see below).
 
-/-- **B7 (Lemma A.12, factorial decay).** Each signature coefficient decays factorially:
-`|𝕏^w| ≤ ‖X‖₁^{|w|} / |w|!` (the `1/n!` is the volume of the order simplex). Combinatorial;
-**stated as an axiom for now** (a clean proof needs tensor-level norms — provable, deferred). -/
-axiom sig_factorial_bound (X : DiscretePath d N) (M : ℕ) (w : FreeMonoid (Fin d)) :
-    |sigCoeff X M w| ≤ totalVar X ^ (FreeMonoid.toList w).length
-      / ((FreeMonoid.toList w).length.factorial : ℝ)
+/-! **B7 (Lemma A.12) upgrade (2026-07-23)**: `sig_factorial_bound` is now a THEOREM — see
+CharProof.lean (1-D domination + binomial induction).  The axiom is deleted. -/
 
 /-- **B8 (Def A.11, expected signature).** Monte-Carlo / empirical expected signature over a
 finite sample of paths: `𝔼[𝕏^w] ≈ (1/|s|) ∑_j 𝕏(Xⱼ)^w` (the form used in the paper's §4
@@ -124,10 +120,10 @@ tree-like equivalence is cited, not formalized), and prove the machine-checked
 translation-invariance component of Prop A.9 (`sigEquiv_translate`); the hard [HL10] uniqueness
 theorem itself is no longer represented in Lean — rough-path machinery we deliberately do not
 build.
-Axiom-ledger effect (R12): custom axioms **in Signature.lean** 5 → 3.  Post-U1 (2026-07-23,
-`sig_isSigChar` proved and deleted): **2 in Signature.lean** (`sig_factorial_bound`,
-`sig_universalApprox`); codebase total **3** (plus `geomRoughPath_shuffle` in SigBridge.lean,
-dual-reviewed true). -/
+Axiom-ledger effect (R12): custom axioms **in Signature.lean** 5 → 3.  Post-U1 and B7
+(2026-07-23, `sig_isSigChar` and `sig_factorial_bound` proved and deleted):
+**1 in Signature.lean** (`sig_universalApprox`); codebase total **2** (plus
+`geomRoughPath_shuffle` in SigBridge.lean, dual-reviewed true). -/
 
 /-- Translation of a discrete path by a constant vector `c`. -/
 def DiscretePath.translate (X : DiscretePath d N) (c : Fin d → ℝ) : DiscretePath d N where
