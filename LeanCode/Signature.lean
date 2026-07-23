@@ -529,15 +529,16 @@ theorem pVar_one_eq_totalVar (X : DiscretePath d N) : pVar 1 X = totalVar X := b
 
 /-! A.5 is now genuinely formalized as `CpVarOn` in `RoughPath.lean` (R3). -/
 
-/-- **A.6 (geometric p-rough path), algebraic shadow.** Paper's `G^{⌊p⌋}(ℝ^d)` is the p-variation
-closure of smooth-path signatures. **Degree: algebraic shadow only.** We identify "is a rough-path
-signature" with the *algebraic* group-like property (`IsGroupLike`: unital + shuffle character) and
-do NOT formalize the analytic side (`p` / `⌊p⌋` truncation / time parameter / finite p-variation /
-closure). `sigFull_isGeomRoughPathSig` witnesses that our full signature lands here **algebraically**
-(Remark A.4 formalized only in its algebraic part). ⚠️ Note its character half **inherits the
-`sig_isSigChar` axiom** (Chen), so this is not a fully machine-checked membership. -/
+/-- **DEPRECATED shadow** (kept for compatibility): the genuine Def A.6 space is
+`GeomRoughPathOn` (SigBridge.lean, R8); the genuine Remark A.4 is
+`sigIntTrunc_mem_geomRoughPathOn` (R11); the rehomed A.8 lives in
+`geomRoughPath_shuffle` (R10). This predicate only records the algebraic group-like property. -/
 def IsGeomRoughPathSig (X : FreeMonoid (Fin d) → ℝ) : Prop := IsGroupLike X
 
+/-- **DEPRECATED shadow** (kept for compatibility): the genuine Def A.6 space is
+`GeomRoughPathOn` (SigBridge.lean, R8); the genuine Remark A.4 is
+`sigIntTrunc_mem_geomRoughPathOn` (R11); the rehomed A.8 lives in
+`geomRoughPath_shuffle` (R10). This predicate only records the algebraic group-like property. -/
 theorem sigFull_isGeomRoughPathSig (X : DiscretePath d N) :
     IsGeomRoughPathSig (sigFull X) := sig_isGroupLike X
 
@@ -552,9 +553,14 @@ area), so we emit nothing rather than risk another false axiom.
 
 Caveat on the "`p = 1` is trivial" intuition: only the **existence** side is trivial in our setting
 (`sigFull` is manifestly *an* extension of its own truncation); the **uniqueness** — the actual
-content of A.7 — is neither formalized nor made trivial here. To do it properly one would first
-define genuine rough paths, a truncation map, and a `FinitePVar` predicate, then state
-`∃! full, truncate full = X ∧ FinitePVar full`. Left as future work / an opaque hypothesis if a
-downstream result ever needs it. -/
+content of A.7 — is neither formalized nor made trivial here.
+
+**Update (R9, 2026-07-23)**: with the genuine `GeomRoughPathOn`/`roughDist` machinery in place
+(SigBridge.lean, R8) an axiomatization WAS attempted — and withdrawn after dual review produced
+concrete falsifications (sup-sum p-variation is jump-blind at exponents `p/k < 1`, so uniqueness
+fails even with interval domains and Chen multiplicativity; zero-padding trivializes existence).
+The missing ingredient is precisely **control machinery** (superadditive `ω`, continuous, zero on
+the diagonal, with `‖Ψᵏ‖ ≤ ω^{k/p}` domination). See the R9 record in SigBridge.lean. A.7 remains
+cited-only by the iron rule: no axiom unless literally true as quantified. -/
 
 end LeanCode

@@ -758,3 +758,128 @@ theorem DiscretePath.sigIntTrunc_mem_geomRoughPathOn (X : DiscretePath d N)
       exact hε
 
 end LeanCode
+
+namespace LeanCode
+
+open scoped BigOperators ENNReal
+
+variable {d N : ℕ}
+
+/-! ### Thm A.7 ([LCL07] Thm 3.7, Lyons extension) — cited, NOT formalized (R9 attempted & withdrawn)
+
+An axiomatization was attempted (R9, 2026-07-23) and **withdrawn after dual review falsified it**:
+
+* a first rendering (uniqueness over supported finite-`roughDist` extensions on ordered pairs of a
+  general `s : Set ℝ`) is FALSE — on `s = {0,1}` a level-`(⌊p⌋+1)` decoration at the single ordered
+  pair has finite sup-sum p-variation, breaking uniqueness (sol counterexample);
+* strengthening to interval domains **and** Chen multiplicativity still fails: an additive
+  step-function perturbation at level `⌊p⌋+1` preserves multiplicativity and has finite sup-sums
+  (jump-blind at exponents `p/k < 1`), so uniqueness still breaks; moreover the existence clause is
+  trivially witnessed by zero-padding, leaving no extension content (Fable counterexamples).
+
+The faithful statement requires **control machinery**: a superadditive control `ω` continuous and
+vanishing on the diagonal, with `‖Ψᵏ(s,t)‖ ≤ ω(s,t)^{k/p}` domination, plus a multiplicativity
+conclusion — [LCL07] Thm 3.7's actual hypotheses.  Formalizing controls is deliberately deferred;
+until then A.7 stays cited-only (the pre-R8 status, now with a precise list of what is missing).
+No Lean object is emitted — the project's iron rule: no axiom unless literally true as quantified. -/
+
+/-- Every interleaving in `shuffle u v` has length `|u| + |v|`. -/
+theorem shuffle_length {α : Type*} :
+    ∀ (u v : List α), ∀ w ∈ shuffle u v, w.length = u.length + v.length := by
+  intro u v
+  induction u, v using shuffle.induct with
+  | case1 v =>
+      intro w hw
+      simp only [shuffle_nil_left, List.mem_singleton] at hw
+      subst w
+      simp
+  | case2 a u =>
+      intro w hw
+      simp only [shuffle_nil_right, List.mem_singleton] at hw
+      subst w
+      simp
+  | case3 a u b v ih₁ ih₂ =>
+      intro w hw
+      simp only [shuffle, List.mem_append, List.mem_map] at hw
+      rcases hw with ⟨x, hx, rfl⟩ | ⟨x, hx, rfl⟩
+      · simp only [List.length_cons]
+        rw [ih₁ x hx]
+        simp only [List.length_cons]
+        omega
+      · simp only [List.length_cons]
+        rw [ih₂ x hx]
+        simp only [List.length_cons]
+        omega
+
+/-- Pairing a basis-word shuffle is the sum of the values on its interleavings. -/
+theorem pairL_shuffleSingle (u v : FreeMonoid (Fin d))
+    (f : FreeMonoid (Fin d) → ℝ) :
+    pairL (shuffleSingle u v) f =
+      ((shuffle (FreeMonoid.toList u) (FreeMonoid.toList v)).map
+        (fun w => f (FreeMonoid.ofList w))).sum := by
+  rw [shuffleSingle]
+  change Finsupp.linearCombination ℝ f
+      (((shuffle (FreeMonoid.toList u) (FreeMonoid.toList v)).map
+        fun w => Finsupp.single (FreeMonoid.ofList w) (1 : ℝ)).sum) = _
+  rw [map_list_sum]
+  apply congrArg List.sum
+  rw [List.map_map]
+  apply List.map_congr_left
+  intro w hw
+  rw [Function.comp_apply, Finsupp.linearCombination_single, one_smul]
+
+/-- **Lemma A.8 rehomed (AXIOM, analytic limit step).**  Every geometric p-rough path is a
+shuffle character **within its truncation budget**: for ordered pairs of `s` and words with
+`|u| + |v| ≤ ⌊p⌋`, the pairing of the shuffle against the coefficients factors.  This is the
+paper's Lemma A.8 stated on the genuine Def A.6 space (previously it lived on the PL engine
+`sigFull` only, via `sig_isSigChar`).  Truth argument: the property holds for every generator —
+the `(0, N)`-with-trivial-time-change instance is machine-checked (`sigIntTrunc_truncChar`
+below); the general ordered-pair, affinely time-changed instance is the classical shuffle
+character property of the signature over a subinterval, true but unformalized — and involves
+only coefficients at levels ≤ ⌊p⌋ at a fixed ordered pair, which are limits under the metric
+(one-increment partitions bound pointwise levelwise differences); products and finite sums of
+convergent coefficients converge.  Dual review verdict: literally true as quantified
+(incl. the `p ∈ [1,2)` degenerate budget and `d = 0`). -/
+axiom geomRoughPath_shuffle {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
+    (Φ : ℝ → ℝ → TensorAlg d) (hΦ : Φ ∈ GeomRoughPathOn p s)
+    {a b : ℝ} (ha : a ∈ s) (hb : b ∈ s) (hab : a ≤ b)
+    (u v : FreeMonoid (Fin d))
+    (huv : (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ ⌊p⌋₊) :
+    pairL (shuffleSingle u v) (fun w => Φ a b w) = Φ a b u * Φ a b v
+
+/-- **PL instance of the rehomed A.8 (provable).**  For the truncated PL signature functional the
+truncated character property holds — via `sigInt_eq_sigFull` all involved coefficients (of `u`,
+`v`, and every shuffle interleaving, all of length ≤ M) are `sigFull` coefficients, and `sigFull`
+is a character (`sig_isSigChar`).  This witnesses that the `geomRoughPath_shuffle` axiom is true
+on the generator set. -/
+theorem DiscretePath.sigIntTrunc_truncChar (X : DiscretePath d N) (M : ℕ)
+    (u v : FreeMonoid (Fin d))
+    (huv : (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ M) :
+    pairL (shuffleSingle u v) (fun w => X.sigIntTrunc M 0 ((N : ℕ) : ℝ) w)
+      = X.sigIntTrunc M 0 ((N : ℕ) : ℝ) u
+          * X.sigIntTrunc M 0 ((N : ℕ) : ℝ) v := by
+  have hu : X.sigIntTrunc M 0 ((N : ℕ) : ℝ) u = sigFull X u := by
+    rw [DiscretePath.sigIntTrunc_apply, if_pos (by omega),
+      DiscretePath.sigInt_eq_sigFull]
+  have hv : X.sigIntTrunc M 0 ((N : ℕ) : ℝ) v = sigFull X v := by
+    rw [DiscretePath.sigIntTrunc_apply, if_pos (by omega),
+      DiscretePath.sigInt_eq_sigFull]
+  calc
+    pairL (shuffleSingle u v) (fun w => X.sigIntTrunc M 0 ((N : ℕ) : ℝ) w)
+        = ((shuffle (FreeMonoid.toList u) (FreeMonoid.toList v)).map
+            (fun w => X.sigIntTrunc M 0 ((N : ℕ) : ℝ) (FreeMonoid.ofList w))).sum := by
+          rw [pairL_shuffleSingle]
+    _ = ((shuffle (FreeMonoid.toList u) (FreeMonoid.toList v)).map
+            (fun w => sigFull X (FreeMonoid.ofList w))).sum := by
+          apply congrArg List.sum
+          apply List.map_congr_left
+          intro w hw
+          rw [DiscretePath.sigIntTrunc_apply, if_pos, DiscretePath.sigInt_eq_sigFull]
+          simpa [shuffle_length _ _ w hw] using huv
+    _ = pairL (shuffleSingle u v) (sigFull X) := by
+          rw [pairL_shuffleSingle]
+    _ = sigFull X u * sigFull X v := sig_isSigChar X u v
+    _ = X.sigIntTrunc M 0 ((N : ℕ) : ℝ) u
+          * X.sigIntTrunc M 0 ((N : ℕ) : ℝ) v := by rw [hu, hv]
+
+end LeanCode
