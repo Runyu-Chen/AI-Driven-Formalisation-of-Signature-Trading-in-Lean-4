@@ -10,6 +10,8 @@ import LeanCode.Signature
 import LeanCode.RoughPath
 -- R6 bridge: sigInt = sigFull ammunition
 import LeanCode.SigBridge
+-- F10-B1: BV paths, Jordan decomposition, Stieltjes increment measures
+import LeanCode.BVPath
 -- U1: axiom-free proof of the shuffle-character property
 import LeanCode.CharProof
 -- Toolchain demo: Markowitz mean-variance optimality (paper's N = 0 case).
