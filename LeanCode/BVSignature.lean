@@ -50,7 +50,13 @@ theorem jordanNeg_continuous {T : ℝ} {f : ℝ → ℝ} (hT : 0 ≤ T)
 
 /-- **F10-B2.** A continuous bounded-variation path on `[0, T]` with values in `ℝ^d`:
 the data of the horizon, the path, and per-coordinate continuity + bounded variation on
-`[0, T]`.  This is the paper-literal domain of Def A.6's generator set. -/
+`[0, T]`.  This is the continuous BV ambient path class of Remark A.3
+(`C^{1-var}([0,T]; ℝ^d)`); as a *path class* per-coordinate BV is equivalent to
+vector-valued BV, though the numeric variation differs (sum of coordinate variations vs a
+vector norm) — no statement in this file depends on the numeric value.  NOTE (dual review
+2026-07-28): Def A.6's literal generator is the *smooth-path* signatures, a subclass of
+this ambient class; the generator-set replacement (a later batch) must either use that
+subclass or supply the classical closure-equivalence bridge for BV generators. -/
 structure BVPathOn (d : ℕ) where
   T : ℝ
   hT : 0 ≤ T
@@ -97,7 +103,14 @@ noncomputable def sigBVRev (X : BVPathOn d) (s : ℝ) : List (Fin d) → ℝ →
       (∫ u in Set.Ioc s t, X.sigBVRev s w u ∂(X.muPos i))
         - ∫ u in Set.Ioc s t, X.sigBVRev s w u ∂(X.muNeg i)
 
-/-- **Def 2.4 for a continuous BV path**: two-parameter signature coefficient. -/
+/-- **Def 2.4 for a continuous BV path**: two-parameter signature coefficient.
+
+Domain contract (dual review 2026-07-28): the paper semantics hold ONLY on the ordered
+simplex `0 ≤ s ≤ t ≤ T`.  For `t < s` every nonempty-word coefficient is `0` (`Ioc s t = ∅`)
+— this is NOT the reverse/backward signature and satisfies no backward Chen relation.  For
+`s` or `t` outside `[0, T]` the clamped extension makes this the signature of the stopped
+path.  Both are conservative Lean totalizations, not paper content; downstream users must
+not quantify paper-level claims over `s, t` beyond the simplex. -/
 noncomputable def sigBV (X : BVPathOn d) (s t : ℝ) (w : FreeMonoid (Fin d)) : ℝ :=
   X.sigBVRev s (FreeMonoid.toList w).reverse t
 
@@ -182,6 +195,23 @@ theorem sigBV_measurable (X : BVPathOn d) (s : ℝ) (w : FreeMonoid (Fin d)) :
 theorem sigBVRev_integrableOn_Ioc (X : BVPathOn d) (s : ℝ) (w : List (Fin d))
     (a b : ℝ) : IntegrableOn (X.sigBVRev s w) (Ioc a b) :=
   (X.sigBVRev_continuous s w).integrableOn_Ioc
+
+/-- Integrability against ANY locally finite measure — in particular against the measures
+`muPos`/`muNeg` actually used in the recursion (review request 2026-07-28: the unprimed
+version defaults to `volume`; this closes the `integral_undef = 0` escape hatch for the
+recursion's own measures explicitly). -/
+theorem sigBVRev_integrableOn_Ioc' (X : BVPathOn d) (s : ℝ) (w : List (Fin d))
+    (a b : ℝ) (μ : Measure ℝ) [IsLocallyFiniteMeasure μ] :
+    IntegrableOn (X.sigBVRev s w) (Ioc a b) μ :=
+  (X.sigBVRev_continuous s w).integrableOn_Ioc
+
+theorem sigBVRev_integrableOn_muPos (X : BVPathOn d) (s : ℝ) (w : List (Fin d))
+    (a b : ℝ) (i : Fin d) : IntegrableOn (X.sigBVRev s w) (Ioc a b) (X.muPos i) :=
+  X.sigBVRev_integrableOn_Ioc' s w a b (X.muPos i)
+
+theorem sigBVRev_integrableOn_muNeg (X : BVPathOn d) (s : ℝ) (w : List (Fin d))
+    (a b : ℝ) (i : Fin d) : IntegrableOn (X.sigBVRev s w) (Ioc a b) (X.muNeg i) :=
+  X.sigBVRev_integrableOn_Ioc' s w a b (X.muNeg i)
 
 /-- Level 1 recovers the increment: for `s ≤ t` inside `[0, T]`,
 `⟨i, 𝕏_{s,t}⟩ = X_t^i − X_s^i`. -/
