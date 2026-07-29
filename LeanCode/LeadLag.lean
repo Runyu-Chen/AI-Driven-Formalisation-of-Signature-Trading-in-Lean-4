@@ -6,9 +6,11 @@ import LeanCode.Signature
 # Phase C (path transforms) — time augmentation, Hoff lead-lag, finite sums
 
 **Definition layer of Phase C** (see `PHASE_C.md`). This file lands the *definitions* and their
-easy lemmas; the three provable theorems (T1 level-2 signature formula, T2 Hoff-integral =
-delayed sum, T3 `S_H = S_X − ½Q − Adj`) and the single stochastic recovery axiom are the next
-increment. All statements here were vetted with an independent Codex (gpt-5.6-sol/max) review.
+easy lemmas, plus the provable theorems (T2 Hoff-integral = delayed sum, T3 `S_H = S_X − ½Q −
+Adj`). The mesh→0 stochastic recovery step (Thm 2.10's limit, delayed sum → Itô) is an
+**external citation boundary** ([FHL16] Thm 5.1), NOT a Lean axiom — Phase D ruling 2026-07-29,
+rationale in `PHASE_D.md` §4 (thesis docs repo root, one level above this Lean project).
+All statements here were vetted with an independent Codex (gpt-5.6-sol/max) review.
 
 * `timeAugAt` / `timeAug` — Def 2.2 (add-time), at given times `τ` (uniform version wraps it).
 * `incrN` — increment as a total `ℕ`-indexed function (`0` past the end), so `k+1`/`k+2` sums

@@ -8,9 +8,11 @@ This is the finite-dimensional reading of the paper's discrete route.  The path 
 space of discrete paths, hence a finite-dimensional node-value space; every signature
 coefficient is a polynomial in those node values and is therefore measurable.  Expectation is
 taken coefficientwise in the word model, exactly matching the paper's orderwise
-`𝔼[Xⁿ]`.  Filtrations and adaptedness belong to the stochastic layer and are deliberately
-deferred until Phase D's stochastic recovery axiom is formulated.  The earlier `expectedSig`
-is consequently the special case given by a uniform empirical measure.
+`𝔼[Xⁿ]`.  Filtrations and adaptedness belong to the stochastic layer, which Phase D
+(2026-07-29) ruled an **external citation boundary** ([FHL16] Thm 5.1; no Lean axiom is
+introduced) — see `PHASE_D.md` §4 in the thesis docs repo (repo root, one level above this
+Lean project).  The earlier `expectedSig` is consequently the special case given by a uniform
+empirical measure.
 -/
 
 namespace LeanCode

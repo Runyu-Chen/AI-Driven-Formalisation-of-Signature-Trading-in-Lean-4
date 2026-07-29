@@ -27,7 +27,10 @@ noncomputable def sigStrategy (l : SigDual q) (Z : DiscretePath q (N + 1)) (k : 
 
 /-- **Def 2.9 (discrete, via Thm 2.10): PnL as the Hoff delayed sum** — strategy at node `k`
 paired with the DELAYED increment `δ_{k+1}` (the discrete Itô integral of the Hoff chain).
-`A m` = coordinate of asset `m` inside the market path. -/
+`A m` = coordinate of asset `m` inside the market path.  NOTE (review 2026-07-29): allowing an
+arbitrary coordinate map `A` is a generalisation beyond the paper (any coordinate may be
+"traded"); the paper's statement is the `A = assetCoord e` specialisation
+(`sigPnL_marketFactor`). -/
 noncomputable def sigPnL (l : Fin d → SigDual q) (A : Fin d → Fin q)
     (Z : DiscretePath q (N + 1)) : ℝ :=
   ∑ m : Fin d, ∑ k : Fin N, sigStrategy (l m) Z k * Z.incr k.succ (A m)
@@ -527,8 +530,9 @@ theorem pairL_shiftOp_hoffSig (Z : DiscretePath q (N + 1)) (a : Fin q) (l : SigD
 
 /-- **Discrete Thm 2.11 (= App B.1), full PnL form**: the delayed-sum PnL of a signature
 trading strategy equals the sum of shifted linear functionals on the Hoff lead-lag signature.
-The mesh→0 layer (first ≈ of paper's (2.2)) is the Thm 2.10 stochastic citation boundary;
-see PHASE_D.md §4. -/
+The mesh→0 layer (first ≈ of paper's (2.2)) is the Thm 2.10 stochastic citation boundary
+([FHL16] Thm 5.1, no Lean axiom); see `PHASE_D.md` §4 in the thesis docs repo (repo root,
+one level above this Lean project). -/
 theorem sigPnL_eq_hoffSig (l : Fin d → SigDual q) (A : Fin d → Fin q)
     (Z : DiscretePath q (N + 1)) :
     sigPnL l A Z

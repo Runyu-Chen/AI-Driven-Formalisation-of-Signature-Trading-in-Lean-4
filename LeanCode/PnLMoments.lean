@@ -79,7 +79,11 @@ theorem integrable_sigPnL (P : Measure (DiscretePath q (N + 1)))
       (hint w).const_mul ((shiftOp (A m) (l m)) w)
 
 /-- **Discrete Thm 2.11, expectation form (paper's (2.3))**: the expected PnL is a linear
-functional on the expected Hoff lead-lag signature. -/
+functional on the expected Hoff lead-lag signature.
+`hint` (every-word integrability = the full expected Hoff signature exists coefficientwise)
+is the natural discrete reading of the paper's implicit moment assumption behind writing
+`E(Ẑ^{LL,<∞})`; it is a SUFFICIENT condition, stronger than minimal (a given finitely
+supported `ℓ` only needs the finitely many words it reads) — review note 2026-07-29. -/
 theorem expected_sigPnL (P : Measure (DiscretePath q (N + 1))) [IsProbabilityMeasure P]
     (hint : ∀ w, Integrable (fun Z => sigFull (hoffLeadLag Z) w) P)
     (l : Fin d → SigDual q) (A : Fin d → Fin q) :
@@ -195,8 +199,13 @@ example (X : DiscretePath q (N + 1)) (l : Fin d → SigDual q) (A : Fin d → Fi
   rw [hES, ← pairL_shuffleAlg (sig_isSigChar (hoffLeadLag X))]
   exact sub_self _
 
-/-- (2.3) in Def 2.6 market-factor packaging: the law is induced by
-`ω ↦ marketFactorAt (τ ω) (X ω) (F ω)`, and assets occupy `assetCoord e`. -/
+/-- (2.3) in Def 2.6 **coordinate & path-law packaging**: the law is the pushforward of `P`
+under `ω ↦ marketFactorAt (τ ω) (X ω) (F ω)`, and assets occupy `assetCoord e`.  This carries
+Def 2.6's construction `Ẑ = (t, X, f)` and its induced path-space distribution — which is all
+that (2.3)–(2.5) depend on.  NOT formalised here (review note 2026-07-29): the filtration
+structure `F^X ⊆ F^Z`, adaptedness/predictability, `Z₀ = (0,1,1)`, and a deterministic
+increasing time grid — these belong to the stochastic citation boundary (`PHASE_D.md` §4);
+discrete predictability itself is structural in `sigStrategy` (prefix dependence only). -/
 theorem expected_sigPnL_marketFactor {Ω : Type*} [MeasurableSpace Ω]
     (P : Measure Ω) [IsProbabilityMeasure P]
     (τ : Ω → Fin (N + 1 + 1) → ℝ)
@@ -217,7 +226,8 @@ theorem expected_sigPnL_marketFactor {Ω : Type*} [MeasurableSpace Ω]
     Measure.isProbabilityMeasure_map hmarket
   exact expected_sigPnL _ hint l (assetCoord e)
 
-/-- Lemma 2.12 in Def 2.6 market-factor packaging, with the same induced market law. -/
+/-- Lemma 2.12 in Def 2.6 **coordinate & path-law packaging**, with the same induced market
+law (same scope note as `expected_sigPnL_marketFactor`). -/
 theorem variance_sigPnL_marketFactor {Ω : Type*} [MeasurableSpace Ω]
     (P : Measure Ω) [IsProbabilityMeasure P]
     (τ : Ω → Fin (N + 1 + 1) → ℝ)
