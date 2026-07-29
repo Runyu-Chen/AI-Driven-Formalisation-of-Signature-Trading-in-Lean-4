@@ -300,4 +300,35 @@ theorem sigCov_posSemidef (P : Measure (DiscretePath q (N + 1))) [IsProbabilityM
   rw [hES, sig_isSigChar]
   ring
 
+/-- **Coverage certificate** (dual review 2026-07-30): every functional tuple supported on
+words of length ≤ M — i.e. every element of the paper's truncated space `T^(M)` — is in the
+range of `assemble`.  Together with `assemble_apply` (injective readout) this pins the
+quantifier equivalence: Lean's "∀ coefficient vector x" = the paper's
+"∀ ℓ₁, …, ℓ_d ∈ T^(M)". -/
+theorem assemble_surjective (l : Fin d → SigDual q)
+    (hl : ∀ m u, M < (FreeMonoid.toList u).length → l m u = 0) :
+    ∃ x : Fin d × TWord q M → ℝ, ∀ m, assemble x m = l m := by
+  classical
+  refine ⟨fun p => l p.1 p.2.val, ?_⟩
+  intro m
+  apply Finsupp.ext
+  intro u
+  by_cases hlen : (FreeMonoid.toList u).length ≤ M
+  · let w : TWord q M := ⟨u, hlen⟩
+    simpa [w] using
+      (assemble_apply (x := fun p : Fin d × TWord q M => l p.1 p.2.val) m w)
+  · have hgt : M < (FreeMonoid.toList u).length := by omega
+    rw [hl m u hgt]
+    simp only [assemble, Finsupp.finsetSum_apply, Finsupp.single_apply]
+    apply Finset.sum_eq_zero
+    intro w _
+    have hne : w.val ≠ u := by
+      intro heq
+      have hlenEq :
+          (FreeMonoid.toList w.val).length = (FreeMonoid.toList u).length :=
+        congrArg (fun v => (FreeMonoid.toList v).length) heq
+      have hw := w.property
+      omega
+    simp [hne]
+
 end LeanCode

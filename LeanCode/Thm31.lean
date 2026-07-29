@@ -206,7 +206,7 @@ theorem constrained_mean_variance (S : Matrix ι ι ℝ) (μ : ι → ℝ) (Δ :
 /-- The paper's λ (double-sum form) equals `√(μᵀΣ⁻¹μ)/(2√Δ)`, and
 `x* = Σ⁻¹μ/(2λ)`. -/
 theorem lambda_forms (S : Matrix ι ι ℝ) (μ : ι → ℝ) (Δ : ℝ)
-    (hsym : S.IsSymm) (hdet : S.det ≠ 0) (hq : 0 < μ ⬝ᵥ S⁻¹.mulVec μ)
+    (hdet : S.det ≠ 0) (hq : 0 < μ ⬝ᵥ S⁻¹.mulVec μ)
     (hΔ : 0 < Δ) :
     (1 / (2 * Real.sqrt Δ)) *
         Real.sqrt (qf S (S⁻¹.mulVec μ) (S⁻¹.mulVec μ))
@@ -246,7 +246,13 @@ signature trading strategy that attains the variance budget exactly and maximise
 expected PnL over all budget-feasible truncated strategies; the coefficient readout is
 the paper's (3.5): `⟨ℓ*_m, e_w⟩ = (Σ⁻¹μ)_{(m,w)}/(2λ)`.
 Paper's proof: Lagrangian first-order conditions + KKT; here: Cauchy–Schwarz in the
-Σ-inner product (`constrained_mean_variance`), same optimum, fully rigorous. -/
+Σ-inner product (`constrained_mean_variance`), same optimum, fully rigorous.
+Beyond-paper hypotheses (dual review 2026-07-30): `hΔ : 0 < Δ`, `hμ : μ^sig ≠ 0`, and the
+moment condition `hint` are NON-DEGENERACY PATCHES the paper leaves implicit — for `μ = 0`
+the paper's closed form is 0/0 (its KKT step assumes λ ≠ 0), and a Dirac law gives
+`Σ^sig = 0`, excluded by `hdet`.  Uniqueness of the optimum (fourth conjunct) is a bonus
+beyond the paper's claim.  The general coordinate map `A` is a beyond-paper generalisation;
+the paper's exact instance is `optimal_sig_strategy_marketFactor` below. -/
 theorem optimal_sig_strategy {d q M N : ℕ} (P : Measure (DiscretePath q (N + 1)))
     [IsProbabilityMeasure P]
     (hint : ∀ w, Integrable (fun Z => sigFull (hoffLeadLag Z) w) P)
@@ -262,7 +268,11 @@ theorem optimal_sig_strategy {d q M N : ℕ} (P : Measure (DiscretePath q (N + 1
       ∫ Z, sigPnL (assemble x) A Z ∂P ≤ ∫ Z, sigPnL (assemble xstar) A Z ∂P) ∧
     (∀ m w, assemble xstar m (w : TWord q M).val
       = (Ssig⁻¹.mulVec mus) (m, w)
-        / (2 * (Real.sqrt (mus ⬝ᵥ Ssig⁻¹.mulVec mus) / (2 * Real.sqrt Δ)))) := by
+        / (2 * (Real.sqrt (mus ⬝ᵥ Ssig⁻¹.mulVec mus) / (2 * Real.sqrt Δ)))) ∧
+    (∀ x : Fin d × TWord q M → ℝ,
+      variance (fun Z => sigPnL (assemble x) A Z) P ≤ Δ →
+      ∫ Z, sigPnL (assemble x) A Z ∂P = ∫ Z, sigPnL (assemble xstar) A Z ∂P →
+      x = xstar) := by
   let Ssig := sigCov P A (M := M)
   let mus := sigMean P A (M := M)
   let xstar :=
@@ -273,7 +283,11 @@ theorem optimal_sig_strategy {d q M N : ℕ} (P : Measure (DiscretePath q (N + 1
       ∫ Z, sigPnL (assemble x) A Z ∂P ≤ ∫ Z, sigPnL (assemble xstar) A Z ∂P) ∧
     (∀ m w, assemble xstar m w.val =
       (Ssig⁻¹.mulVec mus) (m, w) /
-        (2 * (Real.sqrt (mus ⬝ᵥ Ssig⁻¹.mulVec mus) / (2 * Real.sqrt Δ))))
+        (2 * (Real.sqrt (mus ⬝ᵥ Ssig⁻¹.mulVec mus) / (2 * Real.sqrt Δ)))) ∧
+    (∀ x : Fin d × TWord q M → ℝ,
+      variance (fun Z => sigPnL (assemble x) A Z) P ≤ Δ →
+      ∫ Z, sigPnL (assemble x) A Z ∂P = ∫ Z, sigPnL (assemble xstar) A Z ∂P →
+      x = xstar)
   have hpsd : Ssig.PosSemidef := by
     dsimp [Ssig]
     exact sigCov_posSemidef P hint A
@@ -315,7 +329,7 @@ theorem optimal_sig_strategy {d q M N : ℕ} (P : Measure (DiscretePath q (N + 1
   have hsqrtq : Real.sqrt (mus ⬝ᵥ Ssig⁻¹.mulVec mus) ≠ 0 :=
     Real.sqrt_ne_zero'.mpr hq
   have hsqrtΔ : Real.sqrt Δ ≠ 0 := Real.sqrt_ne_zero'.mpr hΔ
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · rw [hvar]
     exact hcore.1
   · intro x hx
@@ -326,6 +340,10 @@ theorem optimal_sig_strategy {d q M N : ℕ} (P : Measure (DiscretePath q (N + 1
     rw [assemble_apply]
     dsimp [xstar]
     field_simp [hsqrtq, hsqrtΔ]
+  · intro x hx heq
+    rw [hvar] at hx
+    rw [hexp, hexp] at heq
+    exact hcore.2.2 x hx heq
 
 /-- Dimension check for `d = 2`, `q = 2`, `M = 1`: there are
 `2 · (1 + 2) = 6` truncated signature coefficients. -/
@@ -361,5 +379,53 @@ example : Fintype.card (Fin 2 × TWord 2 1) = 6 := by
         cases o <;> simp }
   rw [Fintype.card_prod, Fintype.card_fin, Fintype.card_congr e]
   norm_num
+
+/-- **Thm 3.1 in the paper's exact Def 2.6 packaging**: market path
+`Ẑ = marketFactorAt τ X F`-distributed (pushforward law), assets at `assetCoord e`. -/
+theorem optimal_sig_strategy_marketFactor {d e M N : ℕ} {Ω : Type*} [MeasurableSpace Ω]
+    (P : Measure Ω) [IsProbabilityMeasure P]
+    (τ : Ω → Fin (N + 1 + 1) → ℝ)
+    (X : Ω → DiscretePath d (N + 1)) (F : Ω → DiscretePath e (N + 1))
+    (hmarket : AEMeasurable (fun ω => marketFactorAt (τ ω) (X ω) (F ω)) P)
+    (hint : ∀ w, Integrable
+      (fun Z : DiscretePath (d + e + 1) (N + 1) => sigFull (hoffLeadLag Z) w)
+      (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)))
+    (Δ : ℝ) (hΔ : 0 < Δ)
+    (hdet : (sigCov (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω))
+        (assetCoord e) (M := M)).det ≠ 0)
+    (hμ : sigMean (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω))
+        (assetCoord e) (M := M) ≠ 0) :
+    let Ssig := sigCov
+      (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω))
+      (assetCoord e) (M := M)
+    let mus := sigMean
+      (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω))
+      (assetCoord e) (M := M)
+    let xstar :=
+      (Real.sqrt Δ / Real.sqrt (mus ⬝ᵥ Ssig⁻¹.mulVec mus)) • Ssig⁻¹.mulVec mus
+    variance (fun Z => sigPnL (assemble xstar) (assetCoord e) Z)
+      (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)) = Δ ∧
+    (∀ x : Fin d × TWord (d + e + 1) M → ℝ,
+      variance (fun Z => sigPnL (assemble x) (assetCoord e) Z)
+        (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)) ≤ Δ →
+      ∫ Z, sigPnL (assemble x) (assetCoord e) Z
+          ∂(P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)) ≤
+        ∫ Z, sigPnL (assemble xstar) (assetCoord e) Z
+          ∂(P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω))) ∧
+    (∀ m w, assemble xstar m (w : TWord (d + e + 1) M).val
+      = (Ssig⁻¹.mulVec mus) (m, w)
+        / (2 * (Real.sqrt (mus ⬝ᵥ Ssig⁻¹.mulVec mus) / (2 * Real.sqrt Δ)))) ∧
+    (∀ x : Fin d × TWord (d + e + 1) M → ℝ,
+      variance (fun Z => sigPnL (assemble x) (assetCoord e) Z)
+        (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)) ≤ Δ →
+      ∫ Z, sigPnL (assemble x) (assetCoord e) Z
+          ∂(P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)) =
+        ∫ Z, sigPnL (assemble xstar) (assetCoord e) Z
+          ∂(P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)) →
+      x = xstar) := by
+  letI : IsProbabilityMeasure
+      (P.map fun ω => marketFactorAt (τ ω) (X ω) (F ω)) :=
+    Measure.isProbabilityMeasure_map hmarket
+  exact optimal_sig_strategy _ hint (assetCoord e) Δ hΔ hdet hμ
 
 end LeanCode
