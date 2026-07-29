@@ -26,10 +26,16 @@ open Finset
 `FreeMonoid (Fin d)`; concatenation is `++`, the empty word is `[]`. -/
 abbrev Word (d : ℕ) := List (Fin d)
 
-/-! ## §2 — The Tensor Algebra `T((R^d))` (Def A.1) -/
+/-! ## §2 — The (algebraic) Tensor Algebra `T(R^d)` (Def A.1) -/
 
-/-- Model of the (extended) tensor algebra over `R^d`: the free real vector space on words
-`W(A_d) = FreeMonoid (Fin d)`. Multiplication is concatenation of words (Def A.1, (A.1)). -/
+/-- Model of the **algebraic** tensor algebra `T(R^d)` (finite direct sum, Def A.1): the free
+real vector space on words `W(A_d) = FreeMonoid (Fin d)`, i.e. FINITELY SUPPORTED word
+coefficients.  Multiplication is concatenation of words ((A.1)).
+
+⚠ This is NOT the extended algebra `T((R^d))` of all formal series — that larger space is
+represented separately by bare coefficient functions `FreeMonoid (Fin d) → ℝ` (where the
+full signature `sigFull` lives).  The old docstring's "(extended)" label was the initial
+review's BLOCKER #1 (2026-07-14, sol/terra/Fable unanimous); fixed 2026-07-29. -/
 abbrev TensorAlg (d : ℕ) := MonoidAlgebra ℝ (FreeMonoid (Fin d))
 
 /-! ## §3 — The dual pairing `⟨w, X⟩` (Def A.2) -/
@@ -64,6 +70,24 @@ theorem truncDim_closed (d N : ℕ) (hd : 2 ≤ d) :
   unfold truncDim
   push_cast
   rw [geom_sum_eq hd1]
+
+/-! ## §5b — Bridge to Mathlib's abstract tensor algebra
+
+Our word-coordinate model `TensorAlg d = MonoidAlgebra ℝ (FreeMonoid (Fin d))` is **not** a
+non-standard replacement: after choosing the standard basis of `ℝ^d`, it is algebraically
+equivalent to Mathlib's abstract `TensorAlgebra ℝ (Fin d → ℝ)`. We record the explicit
+equivalence so the faithfulness bridge is machine-checked, not merely assumed. Both models are
+the *algebraic* (direct-sum) tensor algebra; the full signature (infinitely many non-zero
+levels) is represented separately by a bare `FreeMonoid (Fin d) → ℝ`. -/
+
+/-- **Faithfulness bridge.** `TensorAlgebra ℝ (Fin d → ℝ) ≃ₐ[ℝ] TensorAlg d`: the abstract
+Mathlib tensor algebra of `ℝ^d` is the same algebra as our word-coordinate model. Obtained by
+composing `TensorAlgebra.equivFreeAlgebra` (with the standard basis) and
+`FreeAlgebra.equivMonoidAlgebraFreeMonoid`. -/
+noncomputable def tensorToWordAlgebra (d : ℕ) :
+    TensorAlgebra ℝ (Fin d → ℝ) ≃ₐ[ℝ] TensorAlg d :=
+  (TensorAlgebra.equivFreeAlgebra (Pi.basisFun ℝ (Fin d))).trans
+    (FreeAlgebra.equivMonoidAlgebraFreeMonoid (R := ℝ) (X := Fin d))
 
 /-! ## §6 — The Shuffle Product `⧢` (Def A.3) -/
 

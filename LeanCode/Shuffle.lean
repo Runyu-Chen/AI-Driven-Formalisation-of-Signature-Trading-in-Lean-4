@@ -61,7 +61,11 @@ noncomputable def shuffleAlg (a b : SigDual d) : SigDual d :=
 
 /-- **`IsSigChar X`** — `X` is a *character* of the shuffle algebra: the shuffle-sum of
 coefficients factors as a product. This is the analytic input to Lemma A.8 (it holds for
-the genuine signature — **proved axiom-free** in `CharProof.lean` (U1, shuffle-bialgebra route)). -/
+the genuine signature — **proved axiom-free** in `CharProof.lean` (U1, shuffle-bialgebra route)).
+
+Naming note (review 2026-07-16, sol minor; recorded 2026-07-29): the predicate is
+**non-unital** — it does not require `X 1 = 1`, so e.g. the zero function satisfies it.
+Unitality is tracked separately (`IsGroupLike`); genuine signatures satisfy both. -/
 def IsSigChar (X : FreeMonoid (Fin d) → ℝ) : Prop :=
   ∀ u v : FreeMonoid (Fin d), pairL (shuffleSingle u v) X = X u * X v
 
