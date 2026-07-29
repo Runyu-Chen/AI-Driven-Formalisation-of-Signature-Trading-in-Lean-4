@@ -13,6 +13,7 @@ import LeanCode.RoughPath
 import LeanCode.SigBridge
 import LeanCode.TruncChen
 import LeanCode.A7
+import LeanCode.PnL
 -- F10-B1: BV paths, Jordan decomposition, Stieltjes increment measures
 import LeanCode.BVPath
 import LeanCode.BVSignature
