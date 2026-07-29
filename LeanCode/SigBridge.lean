@@ -1,4 +1,5 @@
 import LeanCode.RoughPath
+import LeanCode.BVBridge
 
 namespace LeanCode
 
@@ -672,7 +673,10 @@ noncomputable def DiscretePath.sigIntTrunc (X : DiscretePath d N) (M : ℕ) (s t
       exact hw (hv ▸ v.2)
     simp [hw, hmem]
 
-/-- Generator set of Def A.6, **repaired twice** (reviews R8 rounds 1–2): truncated signature
+/-- **DEPRECATED (F10-B4)** — superseded by `IsSmoothSigFunctional`; kept for the historical
+R8 record and comparison lemmas.
+
+Generator set of Def A.6, **repaired twice** (reviews R8 rounds 1–2): truncated signature
 functionals of piecewise-linear paths **up to affine time change** `t ↦ lam·t + c`, `lam ≥ 0`
 (= uniform-mesh PL paths with arbitrary mesh `1/lam` and offset — the mesh refines arbitrarily
 inside any window, so the round-1 non-density counterexamples (t², zero-Lévy-area) do not apply;
@@ -684,9 +688,18 @@ def IsPLSigFunctional (M : ℕ) {d : ℕ} (Φ : ℝ → ℝ → TensorAlg d) : P
   ∃ (n : ℕ) (X : DiscretePath d n) (lam c : ℝ), 0 ≤ lam ∧
     Φ = fun s t => X.sigIntTrunc M (lam * s + c) (lam * t + c)
 
-/-- **R8 (Def A.6, repaired).** Geometric p-rough paths over `s`: two-parameter
+/-- **Paper-literal generator of Def A.6 (F10-B4)**: truncated `sigBV` signature
+functionals of piecewise-smooth continuous BV paths (Def 2.4's "(piecewise) smooth path").
+Replaces the earlier PL + affine-time-change generator (see `IsPLSigFunctional`, now
+retained only as a historical/deprecated predicate): piecewise-smooth paths subsume PL
+paths (so the old generator's reach is preserved via `sigBV_toBVPathOn`), and no cited
+density fact nor time-change patch is needed at definition level. -/
+def IsSmoothSigFunctional (M : ℕ) {d : ℕ} (Φ : ℝ → ℝ → TensorAlg d) : Prop :=
+  ∃ Y : BVPathOn d, Y.PiecewiseSmooth ∧ Φ = fun s t => Y.sigBVTrunc M s t
+
+/-- **F10-B4 (paper-literal Def A.6).** Geometric p-rough paths over `s`: two-parameter
 `T^(⌊p⌋)`-valued, level-0-normalized, unit-diagonal functionals that are ε-approximable by
-(time-changed) PL signature functionals in the [LCL07] p-variation distance.
+piecewise-smooth BV-path signature functionals in the [LCL07] p-variation distance.
 The structural conditions (support / normalization / diagonal) restrict membership to honest
 truncated multiplicative-functional candidates — without them the distance (blind to level 0 and
 levels > ⌊p⌋) would admit junk-decorated members (review R8, BLOCKER-2); the unit diagonal also
@@ -697,13 +710,25 @@ sample only pairs `a ≤ b`; values of `Φ` at `a > b` are out of scope and carr
 vacuous pretense — instead they are declared irrelevant).
 ⚠ Junk regime: for `p < 1`, `⌊p⌋₊ = 0`, the distance is identically `0` and the
 ε-condition is vacuous — the paper's standing assumption is `p ≥ 1`; use only there.
-Paper instance: `s = Set.Icc 0 T`. -/
+Paper instance: `s = Set.Icc 0 T`.
+
+Norm-independence remark (2026-07-29): each tensor level `k ≤ ⌊p⌋` is finite-dimensional
+(dimension `d^k`), where all norms are equivalent; equivalent level norms change `roughDist`
+by fixed constants only, hence give the same ε-approximable sets and the same
+`GeomRoughPathOn`.  The paper's freedom of tensor-norm choice is therefore vacuous at
+truncated level — our `ℓ∞` `levelENorm` is a harmless representative.
+
+Generator evolution (R8 → F10-B4): R8's generator was PL signatures up to affine time
+change (two review rounds: fixed-knot PL provably not dense; singular time changes enlarge
+the class at p = 1), resting on a cited density fact.  F10-B4 replaces it by the
+paper-literal piecewise-smooth class, PL included via the welded `sigBV = sigInt`
+(`sigBV_toBVPathOn`); the citation and the time-change patch are both gone. -/
 def GeomRoughPathOn (p : ℝ) {d : ℕ} (s : Set ℝ) : Set (ℝ → ℝ → TensorAlg d) :=
   {Φ | (∀ a ∈ s, ∀ b ∈ s, a ≤ b → Φ a b ∈ truncSubmodule d ⌊p⌋₊)
      ∧ (∀ a ∈ s, ∀ b ∈ s, a ≤ b → Φ a b 1 = 1)
      ∧ (∀ a ∈ s, Φ a a = 1)
      ∧ ∀ ε : ℝ≥0∞, 0 < ε →
-         ∃ Ψ, IsPLSigFunctional (⌊p⌋₊ : ℕ) Ψ ∧ roughDist p ⌊p⌋₊ Φ Ψ s < ε}
+         ∃ Ψ, IsSmoothSigFunctional (⌊p⌋₊ : ℕ) Ψ ∧ roughDist p ⌊p⌋₊ Φ Ψ s < ε}
 
 /-- Level-0 coefficient of the integral signature is `1` (for every `s t`). -/
 @[simp] theorem DiscretePath.sigInt_one (X : DiscretePath d N) (s t : ℝ) :
@@ -740,10 +765,63 @@ theorem DiscretePath.sigIntTrunc_diagonal (X : DiscretePath d N) (M : ℕ) (a : 
       simp at hwM
     simp [Ne.symm hw]
 
-/-- **R11 (Remark A.4, repaired).** For `1 ≤ p` (the paper's regime — for `p < 1` the ambient
+/-- sigBVTrunc of the PL bundle agrees with sigIntTrunc on ordered pairs (B3 welding,
+truncated levels). -/
+theorem DiscretePath.sigBVTrunc_toBVPathOn {d N : ℕ} (X : DiscretePath d N) (M : ℕ)
+    {a b : ℝ} (hab : a ≤ b) :
+    X.toBVPathOn.sigBVTrunc M a b = X.sigIntTrunc M a b := by
+  ext w
+  rw [BVPathOn.sigBVTrunc_apply, DiscretePath.sigIntTrunc_apply]
+  by_cases hw : (FreeMonoid.toList w).length ≤ M
+  · rw [if_pos hw, if_pos hw]
+    exact X.sigBV_toBVPathOn hab w
+  · rw [if_neg hw, if_neg hw]
+
+/-- The PL bundle's `sigBVTrunc` and `sigIntTrunc` functionals have zero `roughDist`.
+The orientation is the one needed by R11: `sigIntTrunc` first, smooth generator second. -/
+theorem DiscretePath.roughDist_sigBVTrunc_sigIntTrunc {d N : ℕ} (X : DiscretePath d N)
+    {p : ℝ} (hp : 0 < p) (s : Set ℝ) :
+    roughDist p ⌊p⌋₊ (fun a b => X.sigIntTrunc ⌊p⌋₊ a b)
+      (fun a b => X.toBVPathOn.sigBVTrunc ⌊p⌋₊ a b) s = 0 := by
+  simp only [roughDist, ENNReal.iSup_eq_zero]
+  intro k
+  by_cases hk : k ∈ Finset.Icc 1 ⌊p⌋₊
+  · simp only [Finset.mem_Icc] at hk
+    have hkpos : 0 < (k : ℝ) := by
+      exact_mod_cast (lt_of_lt_of_le Nat.zero_lt_one hk.1)
+    have hpk : 0 < p / (k : ℝ) := div_pos hp hkpos
+    have hkp : 0 < (k : ℝ) / p := div_pos hkpos hp
+    have hvar :
+        varSum₂
+          (fun a b =>
+            levelENorm k
+                (X.sigIntTrunc ⌊p⌋₊ a b - X.toBVPathOn.sigBVTrunc ⌊p⌋₊ a b) ^
+              (p / (k : ℝ)))
+          s = 0 := by
+      refine le_antisymm ?_ bot_le
+      apply iSup_le
+      rintro ⟨n, u, hu, hus⟩
+      rw [nonpos_iff_eq_zero]
+      apply Finset.sum_eq_zero
+      intro i hi
+      have hab : u i ≤ u (i + 1) := hu (Nat.le_succ i)
+      have heq :
+          X.sigIntTrunc ⌊p⌋₊ (u i) (u (i + 1)) -
+              X.toBVPathOn.sigBVTrunc ⌊p⌋₊ (u i) (u (i + 1)) = 0 :=
+        sub_eq_zero.mpr (X.sigBVTrunc_toBVPathOn ⌊p⌋₊ hab).symm
+      change
+        levelENorm k
+            (X.sigIntTrunc ⌊p⌋₊ (u i) (u (i + 1)) -
+              X.toBVPathOn.sigBVTrunc ⌊p⌋₊ (u i) (u (i + 1))) ^
+          (p / (k : ℝ)) = 0
+      rw [heq, levelENorm_zero, ENNReal.zero_rpow_of_pos hpk]
+    simp [hk, hvar, hkp, ENNReal.zero_rpow_of_pos]
+  · simp [hk]
+
+/-- **R11 (Remark A.4, F10-B4).** For `1 ≤ p` (the paper's regime — for `p < 1` the ambient
 set degenerates, see `GeomRoughPathOn`), the truncated signature of a piecewise-linear path is a
-geometric p-rough path: it satisfies the structural conditions and is its own generator (time
-change `id`), at distance zero. -/
+geometric p-rough path: it satisfies the structural conditions, and its welded BV bundle is a
+piecewise-smooth generator at distance zero. -/
 theorem DiscretePath.sigIntTrunc_mem_geomRoughPathOn (X : DiscretePath d N)
     {p : ℝ} (hp : 1 ≤ p) (s : Set ℝ) :
     (fun a b => X.sigIntTrunc ⌊p⌋₊ a b) ∈ GeomRoughPathOn p s := by
@@ -752,9 +830,9 @@ theorem DiscretePath.sigIntTrunc_mem_geomRoughPathOn (X : DiscretePath d N)
   · exact fun a _ b _ _ => X.sigIntTrunc_empty _ _ _
   · exact fun a _ => X.sigIntTrunc_diagonal _ _
   · intro ε hε
-    refine ⟨fun a b => X.sigIntTrunc ⌊p⌋₊ a b, ?_, ?_⟩
-    · exact ⟨N, X, 1, 0, zero_le_one, by funext s t; simp⟩
-    · rw [roughDist_self p (by linarith : (0 : ℝ) < p)]
+    refine ⟨fun a b => X.toBVPathOn.sigBVTrunc ⌊p⌋₊ a b, ?_, ?_⟩
+    · exact ⟨X.toBVPathOn, X.toBVPathOn_piecewiseSmooth, rfl⟩
+    · rw [X.roughDist_sigBVTrunc_sigIntTrunc (by linarith : (0 : ℝ) < p) s]
       exact hε
 
 end LeanCode
@@ -839,7 +917,16 @@ character property of the signature over a subinterval, true but unformalized �
 only coefficients at levels ≤ ⌊p⌋ at a fixed ordered pair, which are limits under the metric
 (one-increment partitions bound pointwise levelwise differences); products and finite sums of
 convergent coefficients converge.  Dual review verdict: literally true as quantified
-(incl. the `p ∈ [1,2)` degenerate budget and `d = 0`). -/
+(incl. the `p ∈ [1,2)` degenerate budget and `d = 0`).
+
+**Re-anchoring note (F10-B4, 2026-07-29)**: the generator of `GeomRoughPathOn` changed
+from PL-with-affine-time-change to the paper-literal piecewise-smooth class.  The axiom's
+text is unchanged but its scope grew with the definition; the underlying mathematical
+claim — every element of the closure of smooth-path signatures is a shuffle character —
+is the same classical fact ([FV10] Thm 2.29 flavor), re-submitted to dual review with
+this batch.  On the generator set the property remains PROVED (`sigIntTrunc_truncChar`
+for PL; general piecewise-smooth generators inherit it from `sigBV`'s character property
+once the corresponding lemma lands — recorded as future work, not assumed). -/
 axiom geomRoughPath_shuffle {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
     (Φ : ℝ → ℝ → TensorAlg d) (hΦ : Φ ∈ GeomRoughPathOn p s)
     {a b : ℝ} (ha : a ∈ s) (hb : b ∈ s) (hab : a ≤ b)

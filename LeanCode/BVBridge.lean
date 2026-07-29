@@ -689,4 +689,108 @@ theorem DiscretePath.sigBV_toBVPathOn (X : DiscretePath d N) {s t : ℝ} (hst : 
   unfold BVPathOn.sigBV DiscretePath.sigInt
   exact X.sigBVRev_toBVPathOn s (FreeMonoid.toList w).reverse hst
 
+/-! ### F10-B4 ammunition: truncated sigBV functionals and piecewise-smooth paths -/
+
+private def sigBVWordsLEEquiv (d M : ℕ) :
+    {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ M} ≃
+      (Σ k : Fin (M + 1), List.Vector (Fin d) k) where
+  toFun w := ⟨⟨(FreeMonoid.toList w.1).length, Nat.lt_succ_of_le w.2⟩,
+    ⟨FreeMonoid.toList w.1, rfl⟩⟩
+  invFun p := ⟨p.2.1, by
+    change p.2.1.length ≤ M
+    have h1 := p.2.2
+    have h2 := p.1.isLt
+    omega⟩
+  left_inv w := rfl
+  right_inv := by
+    rintro ⟨⟨k, hk⟩, ⟨v, hv⟩⟩
+    have hv' : v.length = k := hv
+    subst hv'
+    rfl
+
+private noncomputable local instance sigBVWordsLEFintype (d M : ℕ) :
+    Fintype {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ M} :=
+  Fintype.ofEquiv _ (sigBVWordsLEEquiv d M).symm
+
+/-- Truncated two-parameter sigBV functional (mirror of `DiscretePath.sigIntTrunc`). -/
+noncomputable def BVPathOn.sigBVTrunc {d : ℕ} (Y : BVPathOn d) (M : ℕ) (s t : ℝ) :
+    TensorAlg d :=
+  Finsupp.indicator
+    ((@Finset.univ {w : FreeMonoid (Fin d) // (FreeMonoid.toList w).length ≤ M} _).map
+      (Function.Embedding.subtype fun w => (FreeMonoid.toList w).length ≤ M))
+    (fun w _ => Y.sigBV s t w)
+
+@[simp] theorem BVPathOn.sigBVTrunc_apply {d : ℕ} (Y : BVPathOn d) (M : ℕ) (s t : ℝ)
+    (w : FreeMonoid (Fin d)) :
+    Y.sigBVTrunc M s t w
+      = if (FreeMonoid.toList w).length ≤ M then Y.sigBV s t w else 0 := by
+  classical
+  rw [BVPathOn.sigBVTrunc, Finsupp.indicator_apply]
+  by_cases hw : (FreeMonoid.toList w).length ≤ M
+  · have hmem : w ∈
+        ((@Finset.univ {v : FreeMonoid (Fin d) // (FreeMonoid.toList v).length ≤ M} _).map
+          (Function.Embedding.subtype fun v => (FreeMonoid.toList v).length ≤ M)) :=
+      Finset.mem_map.mpr ⟨⟨w, hw⟩, Finset.mem_univ _, rfl⟩
+    simp [hw, hmem]
+  · have hmem : w ∉
+        ((@Finset.univ {v : FreeMonoid (Fin d) // (FreeMonoid.toList v).length ≤ M} _).map
+          (Function.Embedding.subtype fun v => (FreeMonoid.toList v).length ≤ M)) := by
+      intro hmem
+      rcases Finset.mem_map.mp hmem with ⟨v, _, hv⟩
+      exact hw (hv ▸ v.2)
+    simp [hw, hmem]
+
+@[simp] theorem BVPathOn.sigBVTrunc_empty {d : ℕ} (Y : BVPathOn d) (M : ℕ) (s t : ℝ) :
+    Y.sigBVTrunc M s t 1 = 1 := by
+  simp [BVPathOn.sigBVTrunc_apply]
+
+theorem BVPathOn.sigBVTrunc_diagonal {d : ℕ} (Y : BVPathOn d) (M : ℕ) (a : ℝ) :
+    Y.sigBVTrunc M a a = 1 := by
+  classical
+  ext w
+  rw [BVPathOn.sigBVTrunc_apply]
+  simp only [MonoidAlgebra.one_def, Finsupp.single_apply]
+  by_cases hwM : (FreeMonoid.toList w).length ≤ M
+  · rw [if_pos hwM]
+    by_cases hw : w = 1
+    · subst w
+      simp
+    · rw [Y.sigBV_same a w hw]
+      have hw' : 1 ≠ w := fun h => hw h.symm
+      simp [hw']
+  · rw [if_neg hwM]
+    have hw : w ≠ 1 := by
+      intro hw
+      subst w
+      simp at hwM
+    simp [Ne.symm hw]
+
+/-- Piecewise-smooth (C^∞ on each closed piece) continuous BV path: the paper's
+"(piecewise) smooth" class of Def 2.4 / the generator class of Def A.6. -/
+def BVPathOn.PiecewiseSmooth {d : ℕ} (Y : BVPathOn d) : Prop :=
+  ∃ (n : ℕ) (τ : Fin (n + 1) → ℝ), Monotone τ ∧ τ 0 = 0 ∧ τ (Fin.last n) = Y.T ∧
+    ∀ j : Fin n, ContDiffOn ℝ ⊤ (fun t => Y.toFun t)
+      (Set.Icc (τ j.castSucc) (τ j.succ))
+
+/-- The PL interpolation is piecewise smooth (nodes as pieces; each piece affine). -/
+theorem DiscretePath.toBVPathOn_piecewiseSmooth {d N : ℕ} (X : DiscretePath d N) :
+    X.toBVPathOn.PiecewiseSmooth := by
+  refine ⟨N, (fun j => ((j : ℕ) : ℝ)), ?_, ?_, ?_, ?_⟩
+  · intro i j hij
+    change ((i : ℕ) : ℝ) ≤ ((j : ℕ) : ℝ)
+    exact_mod_cast hij
+  · simp
+  · rfl
+  · intro j
+    have hsmooth : ContDiff ℝ ⊤
+        (fun t : ℝ => fun i : Fin d =>
+          X.pts j.castSucc i + (t - (j : ℕ)) * X.incr j i) := by
+      apply contDiff_pi.2
+      intro i
+      exact contDiff_const.add ((contDiff_id.sub contDiff_const).mul contDiff_const)
+    apply hsmooth.contDiffOn.congr
+    intro t ht
+    apply X.interp_eqOn_segment j
+    simpa using ht
+
 end LeanCode
