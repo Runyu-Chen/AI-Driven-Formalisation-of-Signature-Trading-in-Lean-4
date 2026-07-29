@@ -6,6 +6,7 @@ import LeanCode.CharAlgebra
 -- Phase B — signature & analytic layer.
 import LeanCode.Shuffle
 import LeanCode.Signature
+import LeanCode.ExpectedSig
 -- Rough-path layer (Def A.4 etc.), R1–R2
 import LeanCode.RoughPath
 -- R6 bridge: sigInt = sigFull ammunition
