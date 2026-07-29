@@ -19,6 +19,7 @@ import LeanCode.PnLMoments
 import LeanCode.BVPath
 import LeanCode.BVSignature
 import LeanCode.BVBridge
+import LeanCode.BVPnL
 -- U1: axiom-free proof of the shuffle-character property
 import LeanCode.CharProof
 -- Toolchain demo: Markowitz mean-variance optimality (paper's N = 0 case).
