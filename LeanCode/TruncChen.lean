@@ -14,9 +14,13 @@ noncomputable def truncMul (N : ℕ) (a b : TensorAlg d) : TensorAlg d :=
 
 @[inherit_doc] notation:70 a " ⋆[" N "] " b => truncMul N a b
 
-/-- **Multiplicative functional** (Chen condition) on a set `s`, at truncation level `N`
-([LCL07] Def 3.1 shape, as used by Thm A.7): the two-parameter functional is
-`⋆[N]`-multiplicative over ordered triples of `s`. -/
+/-- **Chen condition** on a set `s`, at truncation level `N`: the two-parameter
+functional is `⋆[N]`-multiplicative over ordered triples of `s`.
+
+Scope note (dual review 2026-07-29, sol minor): this encodes ONLY the Chen/algebraic
+half of [LCL07] Def 3.1's "multiplicative functional" — the full notion additionally
+carries level-0 normalization, truncated range and continuity, which the A.7 control
+machinery (F4) will impose as separate side conditions rather than baking them in here. -/
 def IsMultFunctionalOn (N : ℕ) (Φ : ℝ → ℝ → TensorAlg d) (s : Set ℝ) : Prop :=
   ∀ a ∈ s, ∀ u ∈ s, ∀ b ∈ s, a ≤ u → u ≤ b → (Φ a u ⋆[N] Φ u b) = Φ a b
 
@@ -116,7 +120,10 @@ private theorem DiscretePath.sigInt_chen {q n : ℕ} (X : DiscretePath q n)
 /-- **Chen for the truncated PL signature functional** (the paper's multiplicativity,
 Def A.6 side-condition / Thm A.7 input): for `a ≤ u ≤ b`,
 `sigIntTrunc N a u ⋆[N] sigIntTrunc N u b = sigIntTrunc N a b` — over ALL of ℝ
-(constant tails included).  Coefficientwise via `coeff_mul_split` + `sigIntRev_chen`. -/
+(constant tails included).  Coefficientwise via `coeff_mul_split` + `sigIntRev_chen`.
+The two order hypotheses are UNUSED by the proof (the signed-interval Chen identity is
+unconditional); they are kept deliberately so the statement matches the paper's ordered
+simplex and stays stable if the proof route changes (review m3, 2026-07-29). -/
 theorem DiscretePath.sigIntTrunc_chen {q n : ℕ} (X : DiscretePath q n) (N : ℕ)
     {a u b : ℝ} (_hau : a ≤ u) (_hub : u ≤ b) :
     (X.sigIntTrunc N a u ⋆[N] X.sigIntTrunc N u b) = X.sigIntTrunc N a b := by

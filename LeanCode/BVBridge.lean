@@ -766,10 +766,16 @@ theorem BVPathOn.sigBVTrunc_diagonal {d : ℕ} (Y : BVPathOn d) (M : ℕ) (a : �
     simp [Ne.symm hw]
 
 /-- Piecewise-smooth (C^∞ on each closed piece) continuous BV path: the paper's
-"(piecewise) smooth" class of Def 2.4 / the generator class of Def A.6. -/
+"(piecewise) smooth" class of Def 2.4 / the generator class of Def A.6.
+
+Review notes (dual review 2026-07-29): smoothness is `ContDiffOn ℝ ((⊤ : ℕ∞) : WithTop ℕ∞)` —
+NOT `⊤`, which in current Mathlib means `ω` (analytic) and would silently shrink the
+class to piecewise-analytic (Fable review, MAJOR M1).  `Monotone τ` (not strict) admits
+degenerate (subsingleton) pieces; these cover no ground and hide nothing — the endpoint
+pins `τ 0 = 0`, `τ last = T` force full coverage of `[0, T]` (verified in review). -/
 def BVPathOn.PiecewiseSmooth {d : ℕ} (Y : BVPathOn d) : Prop :=
   ∃ (n : ℕ) (τ : Fin (n + 1) → ℝ), Monotone τ ∧ τ 0 = 0 ∧ τ (Fin.last n) = Y.T ∧
-    ∀ j : Fin n, ContDiffOn ℝ ⊤ (fun t => Y.toFun t)
+    ∀ j : Fin n, ContDiffOn ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) (fun t => Y.toFun t)
       (Set.Icc (τ j.castSucc) (τ j.succ))
 
 /-- The PL interpolation is piecewise smooth (nodes as pieces; each piece affine). -/
@@ -782,7 +788,7 @@ theorem DiscretePath.toBVPathOn_piecewiseSmooth {d N : ℕ} (X : DiscretePath d 
   · simp
   · rfl
   · intro j
-    have hsmooth : ContDiff ℝ ⊤
+    have hsmooth : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞)
         (fun t : ℝ => fun i : Fin d =>
           X.pts j.castSucc i + (t - (j : ℕ)) * X.incr j i) := by
       apply contDiff_pi.2

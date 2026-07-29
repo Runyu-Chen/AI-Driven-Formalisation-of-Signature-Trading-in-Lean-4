@@ -910,23 +910,37 @@ theorem pairL_shuffleSingle (u v : FreeMonoid (Fin d))
 shuffle character **within its truncation budget**: for ordered pairs of `s` and words with
 `|u| + |v| ≤ ⌊p⌋`, the pairing of the shuffle against the coefficients factors.  This is the
 paper's Lemma A.8 stated on the genuine Def A.6 space (previously it lived on the PL engine
-`sigFull` only, via `sig_isSigChar`).  Truth argument: the property holds for every generator —
-the `(0, N)`-with-trivial-time-change instance is machine-checked (`sigIntTrunc_truncChar`
-below); the general ordered-pair, affinely time-changed instance is the classical shuffle
-character property of the signature over a subinterval, true but unformalized — and involves
-only coefficients at levels ≤ ⌊p⌋ at a fixed ordered pair, which are limits under the metric
-(one-increment partitions bound pointwise levelwise differences); products and finite sums of
-convergent coefficients converge.  Dual review verdict: literally true as quantified
-(incl. the `p ∈ [1,2)` degenerate budget and `d = 0`).
+`sigFull` only, via `sig_isSigChar`).
+
+**Truth argument (rewritten after the F10-B4 re-anchoring; dual review 2026-07-29 —
+both reviewers independently reconstructed this chain and PASSED the axiom)**:
+1. *Pointwise levelwise convergence*: for a fixed ordered pair `(a,b)` and level
+   `1 ≤ k ≤ ⌊p⌋`, the one-increment partition `a, b, b, …` shows
+   `levelENorm k (Φ a b − Ψ a b) ≤ roughDist Φ Ψ`, so the ε-approximation clause gives
+   coefficientwise convergence of generator values to `Φ a b` at every sampled word
+   (level 0 is pinned to `1` by the structural condition on both sides).
+2. *Generators are characters*: generator values are truncated `sigBV` coefficients of
+   continuous BV paths; their measures are ATOMLESS (machine-checked), integrability is
+   machine-checked (no `integral_undef` escape), and the classical Ree shuffle identity
+   holds for iterated Stieltjes integrals of continuous BV integrators (product-simplex
+   Fubini + null tie-sets).  This step is TRUE BUT UNFORMALIZED, and since generators
+   belong to `GeomRoughPathOn` (distance 0), the axiom genuinely ASSUMES it — the
+   machine-checked instance `sigIntTrunc_truncChar` below covers only the PL path at the
+   single ordered pair `(0, N)`.  (Sharpest known counterexample pressure: paths WITH
+   jumps break the shuffle identity under the `Ioc` convention — blocked here by
+   `BVPathOn.cont`; review record.)
+3. *Limit passage*: the shuffle identity at `(a,b)` for `|u|+|v| ≤ ⌊p⌋` involves finitely
+   many in-budget coefficients; finite sums and products preserve pointwise limits.
+Robustness note: the argument only needs "continuous BV" of the generators, so the
+axiom's truth is insensitive to the exact smoothness grade of `PiecewiseSmooth`.
 
 **Re-anchoring note (F10-B4, 2026-07-29)**: the generator of `GeomRoughPathOn` changed
-from PL-with-affine-time-change to the paper-literal piecewise-smooth class.  The axiom's
-text is unchanged but its scope grew with the definition; the underlying mathematical
-claim — every element of the closure of smooth-path signatures is a shuffle character —
-is the same classical fact ([FV10] Thm 2.29 flavor), re-submitted to dual review with
-this batch.  On the generator set the property remains PROVED (`sigIntTrunc_truncChar`
-for PL; general piecewise-smooth generators inherit it from `sigBV`'s character property
-once the corresponding lemma lands — recorded as future work, not assumed). -/
+from PL-with-affine-time-change to the piecewise-smooth class (paper-ALIGNED reading of
+Def 2.4's "(piecewise) smooth"; note Def A.6 literally says "smooth" — the classical
+closure equivalence piecewise-smooth vs smooth is NOT formalized, recorded as an honest
+gap, review m-item).  The axiom's Lean text is unchanged but its scope grew with the
+definition; re-submitted to dual review with this batch: **PASS, judged literally true
+as quantified** (incl. `p ∈ [1,2)` degenerate budget, `d = 0`, and `T = 0`). -/
 axiom geomRoughPath_shuffle {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
     (Φ : ℝ → ℝ → TensorAlg d) (hΦ : Φ ∈ GeomRoughPathOn p s)
     {a b : ℝ} (ha : a ∈ s) (hb : b ∈ s) (hab : a ≤ b)
