@@ -12,6 +12,7 @@ import LeanCode.RoughPath
 -- R6 bridge: sigInt = sigFull ammunition
 import LeanCode.SigBridge
 import LeanCode.TruncChen
+import LeanCode.A7
 -- F10-B1: BV paths, Jordan decomposition, Stieltjes increment measures
 import LeanCode.BVPath
 import LeanCode.BVSignature
