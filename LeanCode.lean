@@ -15,6 +15,7 @@ import LeanCode.TruncChen
 import LeanCode.A7
 import LeanCode.PnL
 import LeanCode.PnLMoments
+import LeanCode.SigMoments
 -- F10-B1: BV paths, Jordan decomposition, Stieltjes increment measures
 import LeanCode.BVPath
 import LeanCode.BVSignature
