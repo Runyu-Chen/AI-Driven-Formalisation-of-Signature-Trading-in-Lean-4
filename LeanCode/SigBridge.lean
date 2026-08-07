@@ -930,11 +930,18 @@ axiom geomRoughPath_shuffle {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
     (huv : (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ ⌊p⌋₊) :
     pairL (shuffleSingle u v) (fun w => Φ a b w) = Φ a b u * Φ a b v
 
-/-- **Lemma A.8, general-functional form for geometric rough paths (audit 2026-08-07, U5).**
-The paper states A.8 for arbitrary finitely-supported functionals `ℓ₁, ℓ₂`; the axiom
-`geomRoughPath_shuffle` states it on basis words.  This corollary closes the gap by
-bilinearity: whenever every pair of supported words fits the level budget `⌊p⌋`,
-`⟨ℓ₁,Φ⟩·⟨ℓ₂,Φ⟩ = ⟨ℓ₁ ⧢ ℓ₂, Φ⟩`. -/
+/-- **Lemma A.8, functional form — finitely-supported, within the truncation budget
+(audit 2026-08-07, U5; dual review 2026-08-07).** The paper states A.8 for functionals
+`ℓ₁, ℓ₂ ∈ T((ℝ^d)^*)` on the FULL signature `X^{<∞}`; the axiom `geomRoughPath_shuffle`
+states it on basis words of the `⌊p⌋`-truncated object.  This corollary lifts the axiom
+from basis words to functionals by bilinearity — the "general" is in the functional slot
+ONLY.  Two honest scope reductions remain, both inherited and both necessary: (i) the
+level budget `hbudget` (without it the statement is FALSE on truncated objects — e.g.
+`p ∈ [1,2)`, `l₁ = l₂ =` a single letter: LHS is a square of a level-1 coefficient,
+RHS pairs only length-2 words, which the truncation kills); (ii) `SigDual` is finitely
+supported, whereas the paper's dual space also contains infinite-order functionals.
+The budget-free full-order A.8 would need an iterable Lyons extension, which
+`lyons_extension` (A7.lean) as stated is not. -/
 theorem geomRoughPath_pairL_shuffleAlg {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
     (Φ : ℝ → ℝ → TensorAlg d) (hΦ : Φ ∈ GeomRoughPathOn p s)
     {a b : ℝ} (ha : a ∈ s) (hb : b ∈ s) (hab : a ≤ b)
@@ -961,9 +968,9 @@ theorem geomRoughPath_pairL_shuffleAlg {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : S
     rw [Finsupp.mul_sum]
   rw [hA, hB]
 
-/-- **Truncation triangle, leg 1 (audit 2026-08-07, U2).** Over the full window `(0, N)`
-the truncated iterated-integral signature IS the projected algebraic truncated signature:
-the paper's `𝕏^{≤M}` is one object, not two. -/
+/-- **Truncation triangle, leg 1 (audit 2026-08-07, U2).** Over the full window `[0, N]`
+(endpoint pair `s = 0`, `t = N`) the truncated iterated-integral signature IS the
+projected algebraic truncated signature: the paper's `𝕏^{≤M}` is one object, not two. -/
 theorem DiscretePath.sigIntTrunc_eq_sigTruncProj (X : DiscretePath d N) (M : ℕ) :
     X.sigIntTrunc M 0 ((N : ℕ) : ℝ) = X.sigTruncProj M := by
   ext w
@@ -973,7 +980,9 @@ theorem DiscretePath.sigIntTrunc_eq_sigTruncProj (X : DiscretePath d N) (M : ℕ
   · rfl
 
 /-- **Truncation triangle, closed (audit 2026-08-07, U2).** All three truncated signatures
-agree over the full window: BV (Stieltjes) = PL iterated-integral = algebraic (Chen). -/
+agree over the full window `[0, N]`: BV (Stieltjes) = PL iterated-integral = algebraic
+(Chen).  Stated for the PL interpolation of a discrete path — no claim about general BV
+paths or general sub-windows. -/
 theorem DiscretePath.sigBVTrunc_eq_sigTruncProj (X : DiscretePath d N) (M : ℕ) :
     X.toBVPathOn.sigBVTrunc M 0 ((N : ℕ) : ℝ) = X.sigTruncProj M := by
   rw [X.sigBVTrunc_toBVPathOn M (by exact_mod_cast (Nat.cast_nonneg N : (0:ℝ) ≤ (N:ℕ))),

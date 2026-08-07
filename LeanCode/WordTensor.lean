@@ -149,9 +149,13 @@ private theorem perm_append_middle {α : Type*} (l₁ l₂ l₃ l₄ : List α) 
 
 /-- **The paper's back-recursion (Def A.3), machine-checked.** Our front-recursive
 `shuffle` satisfies the tail-recursion equation `(ua) ⧢ (vb) = (u ⧢ vb)·a + (ua ⧢ v)·b`
-as formal sums (lists up to permutation).  Together with `shuffle_nil_left/right` this
-says the two recursions define the same multiset of interleavings — previously only
-numerically verified (1600 word pairs), now a theorem. -/
+as formal sums (lists up to permutation; `Perm` keeps multiplicities, so repeated letters
+are handled correctly).  Together with `shuffle_nil_left/right` this is the full equation
+system of Def A.3; that a function satisfying it is unique (hence equals the paper's
+back-recursive definition as a multiset) is the standard one-line induction on
+`|u| + |v|`, which we do not spell out in Lean — the machine-checked content is
+"our shuffle satisfies the paper's recursion".  Previously only numerically verified
+(1600 word pairs), now a theorem. -/
 theorem shuffle_concat_concat {α : Type*} (u v : List α) (a b : α) :
     (shuffle (u ++ [a]) (v ++ [b])).Perm
       ((shuffle u (v ++ [b])).map (· ++ [a]) ++ (shuffle (u ++ [a]) v).map (· ++ [b])) := by

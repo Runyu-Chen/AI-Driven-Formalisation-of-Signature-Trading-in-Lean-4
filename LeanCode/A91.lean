@@ -465,10 +465,14 @@ theorem a91W_det_ne_zero (τ : Fin (N + 1) → ℝ) (hτ : StrictMono τ) :
   rw [a91W_eq_mul, Matrix.det_mul, a91D_det, mul_one]
   exact a91M_det_ne_zero τ hτ
 
-/-- **Finite-order identification (audit 2026-08-07, U1).** Only the `N·d` coefficients
-`time^m · i` (`m < N`, `i < d`) of the time-augmented signature are needed to pin down
-every increment — quantitatively sharper than Cor A.9.1's "the full signature determines
-the path". -/
+/-- **Finite-order identification (audit 2026-08-07, U1; dual review 2026-08-07).**
+Only the `N·d` coefficients `time^m · i` (`m < N`, `i < d`) of the time-augmented
+signature are needed to pin down every increment.  Scope: this is the fixed-grid
+DISCRETE analogue of Cor A.9.1 — identification within the class of `N`-segment paths
+on one common strictly increasing clock `τ`; "sharper than the full signature" is a
+comparison inside that class.  The continuous Cor A.9.1 is not represented in Lean
+(nothing is claimed across different `N` or different grids — where node-set injectivity
+would in fact fail, e.g. by inserting a collinear midpoint). -/
 theorem timeAug_sig_determines_incr_ofWords
     (X Y : DiscretePath d N) (τ : Fin (N + 1) → ℝ) (hτ : StrictMono τ)
     (h : ∀ (m : Fin N) (i : Fin d),
@@ -529,9 +533,12 @@ theorem timeAug_sig_determines_incr
   exact fun q i => timeAug_sig_determines_incr_ofWords X Y τ hτ
     (fun m i => h (a91TimeLetterWord (m : ℕ) i)) q i
 
-/-- **Identification modulo translation (audit 2026-08-07, U1).** Without a common initial
-point the conclusion of Cor A.9.1 is exactly: the paths agree up to a constant translation
-(the dual face of `sigFull_translate`). -/
+/-- **Identification modulo translation (audit 2026-08-07, U1; dual review 2026-08-07).**
+Without a common initial point, equal time-augmented signatures force the paths to agree
+up to a constant spatial translation — the HARD direction of Cor A.9.1's "up to
+translations" (fixed-grid discrete analogue).  The easy converse (translating `X` leaves
+the time-augmented signature unchanged) is `timeAug_sigFull_translate` below; together
+they make the signature-equality fibre exactly one translation orbit. -/
 theorem timeAug_sig_determines_translate
     (X Y : DiscretePath d N) (τ : Fin (N + 1) → ℝ) (hτ : StrictMono τ)
     (h : ∀ w, sigFull (timeAugAt τ X) w = sigFull (timeAugAt τ Y) w) :
@@ -554,6 +561,27 @@ theorem timeAug_sig_determines_translate
         linarith
   have hp : Y.pts = (X.translate c).pts := funext hpts
   exact congrArg (@DiscretePath.mk d N) hp
+
+/-- **Translation invariance of the time-augmented signature (dual review 2026-08-07).**
+The easy converse to `timeAug_sig_determines_translate`: spatially translating the path
+leaves the time-augmented signature unchanged, so the signature-equality fibre is exactly
+one translation orbit. -/
+theorem timeAug_sigFull_translate (X : DiscretePath d N) (τ : Fin (N + 1) → ℝ)
+    (c : Fin d → ℝ) :
+    sigFull (timeAugAt τ (X.translate c)) = sigFull (timeAugAt τ X) := by
+  have hpath :
+      timeAugAt τ (X.translate c) =
+        (timeAugAt τ X).translate (Fin.cons 0 c) := by
+    have hpts :
+        (timeAugAt τ (X.translate c)).pts =
+          ((timeAugAt τ X).translate (Fin.cons 0 c)).pts := by
+      funext k i
+      refine Fin.cases ?_ (fun j => ?_) i
+      · simp [timeAugAt, DiscretePath.translate]
+      · simp [timeAugAt, DiscretePath.translate]
+    exact congrArg (@DiscretePath.mk (d + 1) N) hpts
+  rw [hpath]
+  exact sigFull_translate (timeAugAt τ X) (Fin.cons 0 c)
 
 /-- **Proposition A.9 / Corollary A.9.1 (discrete time-augmented form; RETHINK §4.4).**
 The time-augmented full signature determines a discrete path once its initial point is fixed.
