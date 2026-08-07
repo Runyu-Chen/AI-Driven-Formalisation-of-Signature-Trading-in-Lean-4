@@ -4,8 +4,12 @@ import LeanCode.TruncChen
 # Thm A.7 (Lyons extension) — control machinery and the faithful axiom
 
 [LCL07] Thm 3.7, two honest weakenings (both TRUE-preserving): constants are
-existentially quantified (no hard-coded β_p factorials), and extension is ONE level
-(N → N+1); the ∀m version is an iterable corollary left for later.  Statement passed
+existentially quantified (no hard-coded β_p factorials), and extension is ONE level,
+anchored at the base level `⌊p⌋` (`⌊p⌋ → ⌊p⌋+1`).  NOTE (audit 2026-08-07): as stated the
+axiom canNOT be iterated to higher levels — its hypotheses are fixed at level `⌊p⌋`, so it
+does not apply to its own output; a ∀-level version would need the base level as a free
+parameter `n ≥ ⌊p⌋`.  This is a scope reduction relative to [LCL07] Thm 3.7 (which extends
+to all orders) and must be reported as such.  Statement passed
 adversarial pre-review 2026-07-29 (archived: backup/review-2026-07-28/
 fable_prereview_A7.txt): the R9 killers (two-point domains; jump perturbations) are
 structurally excluded (interval domain; continuous diagonal-vanishing control — removing

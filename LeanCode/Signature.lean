@@ -78,11 +78,16 @@ noncomputable def expectedSig {ι : Type*} (s : Finset ι) (X : ι → DiscreteP
     (M : ℕ) (w : FreeMonoid (Fin d)) : ℝ :=
   (s.card : ℝ)⁻¹ * ∑ j ∈ s, sigCoeff (X j) M w
 
-/-! ## External (literature) results — declared as axioms
+/-! ## External (literature) results — the citation-boundary axiom
 
-`A.13`, `A.9` are imported results in the paper ([LLN13], [HL10]); a Lean proof would go
-through Stone–Weierstrass (subalgebra via A.8 + separation via A.9 + constants). We declare
-them as axioms; see `PHASE_B.md` §6 for the would-be proof route. -/
+Ledger update (audit 2026-08-07): of the results once planned as axioms here, only
+`sig_universalApprox` (below, [LLN13]) remains an axiom.  Prop A.9 was rendered honestly
+(see the B10 block below; `A91.lean` proves the discrete Cor A.9.1 outright), and the
+discrete mirror of Thm A.13 is now a THEOREM (`discrete_universalApprox` in `A13.lean`,
+Stone–Weierstrass; note the axiom below also quantifies over `DiscretePath` families —
+the continuous-path A.13 of [LLN13] has no Lean object).  Codebase axiom total: **3**
+(`sig_universalApprox` here; `geomRoughPath_shuffle` in SigBridge.lean;
+`lyons_extension` in A7.lean). -/
 
 /-- **B9 (Thm A.13, universal approximation [LLN13]).** Linear functionals of the (full-order)
 signature are dense in continuous functions **that factor through the signature**: for a
@@ -122,8 +127,9 @@ theorem itself is no longer represented in Lean — rough-path machinery we deli
 build.
 Axiom-ledger effect (R12): custom axioms **in Signature.lean** 5 → 3.  Post-U1 and B7
 (2026-07-23, `sig_isSigChar` and `sig_factorial_bound` proved and deleted):
-**1 in Signature.lean** (`sig_universalApprox`); codebase total **2** (plus
-`geomRoughPath_shuffle` in SigBridge.lean, dual-reviewed true). -/
+**1 in Signature.lean** (`sig_universalApprox`).  Codebase total as of 2026-08-07: **3**
+(plus `geomRoughPath_shuffle` in SigBridge.lean, dual-reviewed true, and `lyons_extension`
+in A7.lean, added 2026-07-29 with the control machinery the R9 review demanded). -/
 
 /-- Translation of a discrete path by a constant vector `c`. -/
 def DiscretePath.translate (X : DiscretePath d N) (c : Fin d → ℝ) : DiscretePath d N where
@@ -551,7 +557,13 @@ theorem pVar_one_eq_totalVar (X : DiscretePath d N) : pVar 1 X = totalVar X := b
 `geomRoughPath_shuffle` (R10). This predicate only records the algebraic group-like property. -/
 def IsGeomRoughPathSig (X : FreeMonoid (Fin d) → ℝ) : Prop := IsGroupLike X
 
-/-! ### A.7 (Extension Theorem, [LCL07] Thm 3.7) — cited, NOT formalized
+/-! ### A.7 (Extension Theorem, [LCL07] Thm 3.7) — historical status block
+
+**SUPERSEDED (2026-07-29; ledger sync 2026-08-07)**: the control machinery demanded below was
+subsequently built and A.7 IS now axiomatized faithfully — see `lyons_extension` in `A7.lean`
+(one-step `⌊p⌋ → ⌊p⌋+1`, uniqueness on the simplex; NOT iterable as stated, an honest scope
+reduction).  The block below is kept as the historical record of why the naive attempts were
+rejected; its "cited-only / no Lean object" status lines no longer describe the codebase.
 
 For `p > 1`, a truncated signature of order `⌊p⌋` extends **uniquely** to a full signature **of
 finite p-variation**. **Degree: cited only — no Lean object emitted (not even a placeholder).** A

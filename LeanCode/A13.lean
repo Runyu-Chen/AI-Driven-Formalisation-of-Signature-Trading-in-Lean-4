@@ -5,8 +5,12 @@ import Mathlib.Topology.ContinuousMap.StoneWeierstrass
 /-!
 # Theorem A.13, discrete version: universal approximation by signature functionals
 
-This file proves the finite-dimensional discrete mirror of the cited continuous-path theorem
-`sig_universalApprox`, which remains unchanged in `Signature.lean`.  The approximation family
+This file proves the finite-dimensional discrete mirror of the citation-boundary axiom
+`sig_universalApprox` (which remains unchanged in `Signature.lean`).  Label correction
+(audit 2026-08-07): that axiom is NOT a continuous-path statement — it too quantifies over
+families of `DiscretePath d N`; it differs from the theorem below by taking an abstract
+compact parameter space and a factorization hypothesis instead of our concrete path-space
+topology.  The continuous-path A.13 of [LLN13] itself has no Lean object.  The approximation family
 uses the time-augmented signature: an unaugmented signature is translation invariant and does
 not separate discrete paths.  We therefore work on a compact set of paths with one common
 initial point and use the fixed strictly increasing clock `τ k = k`.

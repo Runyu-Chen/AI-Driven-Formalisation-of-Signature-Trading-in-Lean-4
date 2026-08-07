@@ -31,7 +31,7 @@ theorem segExp_isSigCharUpTo {d : ℕ} (v : Fin d → ℝ) (M : ℕ) :
       segExp v M (FreeMonoid.ofList z)
         = A * B / ((U.length + W.length).factorial : ℝ) := by
     intro z hz
-    have hzlen : z.length = U.length + W.length := shuffle_length' U W z hz
+    have hzlen : z.length = U.length + W.length := shuffle_length U W z hz
     have hzM : z.length ≤ M := by
       rw [hzlen]
       simpa [U, W] using huw
@@ -98,7 +98,7 @@ theorem one_isSigCharUpTo {d : ℕ} (M : ℕ) :
         (1 : TensorAlg d) (FreeMonoid.ofList z) = 0 := by
       intro z hz
       have hzpos : 0 < z.length := by
-        rw [shuffle_length' _ _ z hz]
+        rw [shuffle_length _ _ z hz]
         have : (FreeMonoid.toList u).length ≠ 0 := by simpa using hu0
         omega
       have hz1 : FreeMonoid.ofList z ≠ 1 := by
@@ -236,7 +236,7 @@ theorem sig_isSigChar {d N : ℕ} (X : DiscretePath d N) : IsSigChar (sigFull X)
     intro z hz
     exact (X.sigTrunc_stable M (FreeMonoid.ofList z) (by
       simp only [FreeMonoid.toList_ofList]
-      rw [shuffle_length' _ _ z hz])).symm
+      rw [shuffle_length _ _ z hz])).symm
   calc
     pairL (shuffleSingle u v) (sigFull X)
         = pairL (shuffleSingle u v) (fun w => sigTrunc X M w) := hpair

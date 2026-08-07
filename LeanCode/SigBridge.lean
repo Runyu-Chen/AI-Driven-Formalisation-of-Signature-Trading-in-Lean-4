@@ -843,7 +843,13 @@ open scoped BigOperators ENNReal
 
 variable {d N : ℕ}
 
-/-! ### Thm A.7 ([LCL07] Thm 3.7, Lyons extension) — cited, NOT formalized (R9 attempted & withdrawn)
+/-! ### Thm A.7 ([LCL07] Thm 3.7, Lyons extension) — historical R9 record (attempted & withdrawn)
+
+**SUPERSEDED (2026-07-29; ledger sync 2026-08-07)**: the control machinery demanded at the end
+of this block was subsequently built and A.7 is now axiomatized faithfully as `lyons_extension`
+in `A7.lean` (one-step `⌊p⌋ → ⌊p⌋+1`, uniqueness on the simplex; not iterable as stated).  The
+"cited-only / no Lean object" status lines below are kept only as the historical record of the
+R9 falsifications.
 
 An axiomatization was attempted (R9, 2026-07-23) and **withdrawn after dual review falsified it**:
 
@@ -861,33 +867,9 @@ conclusion — [LCL07] Thm 3.7's actual hypotheses.  Formalizing controls is del
 until then A.7 stays cited-only (the pre-R8 status, now with a precise list of what is missing).
 No Lean object is emitted — the project's iron rule: no axiom unless literally true as quantified. -/
 
-/-- Every interleaving in `shuffle u v` has length `|u| + |v|`. -/
-theorem shuffle_length {α : Type*} :
-    ∀ (u v : List α), ∀ w ∈ shuffle u v, w.length = u.length + v.length := by
-  intro u v
-  induction u, v using shuffle.induct with
-  | case1 v =>
-      intro w hw
-      simp only [shuffle_nil_left, List.mem_singleton] at hw
-      subst w
-      simp
-  | case2 a u =>
-      intro w hw
-      simp only [shuffle_nil_right, List.mem_singleton] at hw
-      subst w
-      simp
-  | case3 a u b v ih₁ ih₂ =>
-      intro w hw
-      simp only [shuffle, List.mem_append, List.mem_map] at hw
-      rcases hw with ⟨x, hx, rfl⟩ | ⟨x, hx, rfl⟩
-      · simp only [List.length_cons]
-        rw [ih₁ x hx]
-        simp only [List.length_cons]
-        omega
-      · simp only [List.length_cons]
-        rw [ih₂ x hx]
-        simp only [List.length_cons]
-        omega
+/-! `shuffle_length` (every interleaving has length `|u| + |v|`) was deduplicated
+(audit 2026-08-07): the canonical copy now lives in `CharAlgebra.lean` (one-line corollary
+of `shuffle_mem_perm`); the hand-rolled induction that used to sit here is deleted. -/
 
 /-- Pairing a basis-word shuffle is the sum of the values on its interleavings. -/
 theorem pairL_shuffleSingle (u v : FreeMonoid (Fin d))
@@ -947,5 +929,23 @@ axiom geomRoughPath_shuffle {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
     (u v : FreeMonoid (Fin d))
     (huv : (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ ⌊p⌋₊) :
     pairL (shuffleSingle u v) (fun w => Φ a b w) = Φ a b u * Φ a b v
+
+/-- **Truncation triangle, leg 1 (audit 2026-08-07, U2).** Over the full window `(0, N)`
+the truncated iterated-integral signature IS the projected algebraic truncated signature:
+the paper's `𝕏^{≤M}` is one object, not two. -/
+theorem DiscretePath.sigIntTrunc_eq_sigTruncProj (X : DiscretePath d N) (M : ℕ) :
+    X.sigIntTrunc M 0 ((N : ℕ) : ℝ) = X.sigTruncProj M := by
+  ext w
+  rw [DiscretePath.sigIntTrunc_apply, DiscretePath.sigTruncProj_apply]
+  split_ifs with h
+  · exact X.sigInt_eq_sigFull w
+  · rfl
+
+/-- **Truncation triangle, closed (audit 2026-08-07, U2).** All three truncated signatures
+agree over the full window: BV (Stieltjes) = PL iterated-integral = algebraic (Chen). -/
+theorem DiscretePath.sigBVTrunc_eq_sigTruncProj (X : DiscretePath d N) (M : ℕ) :
+    X.toBVPathOn.sigBVTrunc M 0 ((N : ℕ) : ℝ) = X.sigTruncProj M := by
+  rw [X.sigBVTrunc_toBVPathOn M (by exact_mod_cast (Nat.cast_nonneg N : (0:ℝ) ≤ (N:ℕ))),
+    X.sigIntTrunc_eq_sigTruncProj M]
 
 end LeanCode

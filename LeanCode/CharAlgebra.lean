@@ -207,9 +207,9 @@ theorem shuffle_deconcat {α : Type*} :
       rw [shuffleDeconcatLHS_cons_cons, shuffleDeconcatRHS_cons_cons,
         ih₁ (f ∘ (a :: ·)) g, ih₂ (f ∘ (b :: ·)) g]
 
-/-- Re-proved locally (also exists in SigBridge; dedup in batch 2): interleavings have length
-`|u| + |v|`. -/
-theorem shuffle_length' {α : Type*} :
+/-- Interleavings have length `|u| + |v|` (canonical copy; the hand-rolled SigBridge
+duplicate was deleted in the 2026-08-07 dedup). -/
+theorem shuffle_length {α : Type*} :
     ∀ (u v : List α), ∀ z ∈ shuffle u v, z.length = u.length + v.length := by
   intro u v z hz
   simpa using (shuffle_mem_perm u v z hz).length_eq
