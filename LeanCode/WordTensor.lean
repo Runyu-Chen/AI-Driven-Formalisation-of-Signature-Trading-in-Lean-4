@@ -93,7 +93,7 @@ noncomputable def tensorToWordAlgebra (d : ℕ) :
 
 /-- The shuffle product of two words (Def A.3): the list of all interleavings, i.e. the
 terms of the formal sum `u ⧢ v`. Recursing on the *front* letters yields exactly the same
-set of interleavings as the paper's back-recursion. -/
+set of interleavings as the paper's back-recursion (machine-checked: `shuffle_concat_concat`). -/
 def shuffle {α : Type*} : List α → List α → List (List α)
   | [], w => [w]
   | a :: u, [] => [a :: u]
@@ -121,5 +121,57 @@ theorem shuffle_perm_comm {α} (u v : List α) : (shuffle u v).Perm (shuffle v u
   | case3 a u' b v' ih1 ih2 =>
       simp only [shuffle]
       exact ((ih1.map _).append (ih2.map _)).trans List.perm_append_comm
+
+private theorem shuffle_singleton_concat {α : Type*} (v : List α) (a b : α) :
+    (shuffle [a] (v ++ [b])).Perm
+      ([(v ++ [b]) ++ [a]] ++ (shuffle [a] v).map (· ++ [b])) := by
+  induction v with
+  | nil =>
+      simpa [shuffle] using (List.Perm.swap [a, b] [b, a] []).symm
+  | cons c v ih =>
+      simp only [List.cons_append, shuffle, List.map_singleton]
+      have mapped :
+          ((shuffle [a] (v ++ [b])).map (c :: ·)).Perm
+            ([c :: (v ++ [b]) ++ [a]] ++
+              (shuffle [a] v).map (fun x => c :: (x ++ [b]))) := by
+        simpa [List.map_append, List.map_map, Function.comp_def, List.cons_append] using
+          ih.map (c :: ·)
+      simpa [List.append_assoc, List.map_map, Function.comp_def, List.cons_append] using
+        ((List.Perm.refl [[a, c] ++ v ++ [b]]).append mapped).trans
+          (List.Perm.swap ([a, c] ++ v ++ [b]) (c :: (v ++ [b]) ++ [a])
+            ((shuffle [a] v).map fun x => c :: (x ++ [b]))).symm
+
+private theorem perm_append_middle {α : Type*} (l₁ l₂ l₃ l₄ : List α) :
+    ((l₁ ++ l₂) ++ (l₃ ++ l₄)).Perm ((l₁ ++ l₃) ++ (l₂ ++ l₄)) := by
+  simpa [List.append_assoc] using
+    (((List.Perm.refl l₁).append (List.perm_append_comm (l₁ := l₂) (l₂ := l₃))).append
+      (List.Perm.refl l₄))
+
+/-- **The paper's back-recursion (Def A.3), machine-checked.** Our front-recursive
+`shuffle` satisfies the tail-recursion equation `(ua) ⧢ (vb) = (u ⧢ vb)·a + (ua ⧢ v)·b`
+as formal sums (lists up to permutation).  Together with `shuffle_nil_left/right` this
+says the two recursions define the same multiset of interleavings — previously only
+numerically verified (1600 word pairs), now a theorem. -/
+theorem shuffle_concat_concat {α : Type*} (u v : List α) (a b : α) :
+    (shuffle (u ++ [a]) (v ++ [b])).Perm
+      ((shuffle u (v ++ [b])).map (· ++ [a]) ++ (shuffle (u ++ [a]) v).map (· ++ [b])) := by
+  induction u, v using shuffle.induct generalizing a b with
+  | case1 v =>
+      simpa using shuffle_singleton_concat v a b
+  | case2 c u =>
+      have p := (shuffle_singleton_concat (c :: u) b a).trans
+        ((List.Perm.refl [((c :: u) ++ [a]) ++ [b]]).append
+          ((shuffle_perm_comm [b] (c :: u)).map (· ++ [a])))
+      have q := p.trans
+        (List.perm_append_comm
+          (l₁ := [((c :: u) ++ [a]) ++ [b]])
+          (l₂ := (shuffle (c :: u) [b]).map (· ++ [a])))
+      simpa using
+        (shuffle_perm_comm (u := (c :: u) ++ [a]) (v := [b])).trans q
+  | case3 c u d v ih1 ih2 =>
+      simp only [List.cons_append, shuffle]
+      have p := (ih1 a b).map (c :: ·) |>.append ((ih2 a b).map (d :: ·))
+      simp only [List.map_append, List.map_map, Function.comp_def, List.cons_append] at p ⊢
+      exact p.trans (perm_append_middle _ _ _ _)
 
 end LeanCode
