@@ -465,12 +465,15 @@ theorem a91W_det_ne_zero (τ : Fin (N + 1) → ℝ) (hτ : StrictMono τ) :
   rw [a91W_eq_mul, Matrix.det_mul, a91D_det, mul_one]
   exact a91M_det_ne_zero τ hτ
 
-/-- **V3, increment form.** Equality of the time-augmented signature determines every
-coordinate increment.  No initial-point hypothesis occurs here: this is precisely the
-translation-invariant content of the signature. -/
-theorem timeAug_sig_determines_incr
+/-- **Finite-order identification (audit 2026-08-07, U1).** Only the `N·d` coefficients
+`time^m · i` (`m < N`, `i < d`) of the time-augmented signature are needed to pin down
+every increment — quantitatively sharper than Cor A.9.1's "the full signature determines
+the path". -/
+theorem timeAug_sig_determines_incr_ofWords
     (X Y : DiscretePath d N) (τ : Fin (N + 1) → ℝ) (hτ : StrictMono τ)
-    (h : ∀ w, sigFull (timeAugAt τ X) w = sigFull (timeAugAt τ Y) w) :
+    (h : ∀ (m : Fin N) (i : Fin d),
+      sigFull (timeAugAt τ X) (a91TimeLetterWord (m : ℕ) i)
+        = sigFull (timeAugAt τ Y) (a91TimeLetterWord (m : ℕ) i)) :
     ∀ q i, X.incr q i = Y.incr q i := by
   classical
   intro q i
@@ -483,7 +486,7 @@ theorem timeAug_sig_determines_incr
   have hmul : a91W τ *ᵥ v = 0 := by
     funext m
     change (∑ r : Fin N, a91W τ m r * v r) = 0
-    have hc := h (a91TimeLetterWord (m : ℕ) i)
+    have hc := h m i
     rw [timeAug_sig_timeWord_letter X τ hτ (m : ℕ) i,
       timeAug_sig_timeWord_letter Y τ hτ (m : ℕ) i] at hc
     have hfac : (((m : ℕ) + 1).factorial : ℝ) ≠ 0 := by positivity
@@ -515,6 +518,42 @@ theorem timeAug_sig_determines_incr
     · exact hzero
     · exact (hδ q hzero).elim
   exact sub_eq_zero.mp hnum
+
+/-- **V3, increment form.** Equality of the time-augmented signature determines every
+coordinate increment.  No initial-point hypothesis occurs here: this is precisely the
+translation-invariant content of the signature. -/
+theorem timeAug_sig_determines_incr
+    (X Y : DiscretePath d N) (τ : Fin (N + 1) → ℝ) (hτ : StrictMono τ)
+    (h : ∀ w, sigFull (timeAugAt τ X) w = sigFull (timeAugAt τ Y) w) :
+    ∀ q i, X.incr q i = Y.incr q i := by
+  exact fun q i => timeAug_sig_determines_incr_ofWords X Y τ hτ
+    (fun m i => h (a91TimeLetterWord (m : ℕ) i)) q i
+
+/-- **Identification modulo translation (audit 2026-08-07, U1).** Without a common initial
+point the conclusion of Cor A.9.1 is exactly: the paths agree up to a constant translation
+(the dual face of `sigFull_translate`). -/
+theorem timeAug_sig_determines_translate
+    (X Y : DiscretePath d N) (τ : Fin (N + 1) → ℝ) (hτ : StrictMono τ)
+    (h : ∀ w, sigFull (timeAugAt τ X) w = sigFull (timeAugAt τ Y) w) :
+    ∃ c : Fin d → ℝ, Y = X.translate c := by
+  let c : Fin d → ℝ := fun i => Y.pts 0 i - X.pts 0 i
+  refine ⟨c, ?_⟩
+  have hincr := timeAug_sig_determines_incr X Y τ hτ h
+  have hpts : ∀ k : Fin (N + 1), Y.pts k = (X.translate c).pts k := by
+    intro k
+    induction k using Fin.induction with
+    | zero =>
+        funext i
+        simp [DiscretePath.translate, c]
+    | succ q ih =>
+        funext i
+        have hqi := hincr q i
+        have hi := congrFun ih i
+        simp only [DiscretePath.incr] at hqi
+        simp only [DiscretePath.translate] at hi ⊢
+        linarith
+  have hp : Y.pts = (X.translate c).pts := funext hpts
+  exact congrArg (@DiscretePath.mk d N) hp
 
 /-- **Proposition A.9 / Corollary A.9.1 (discrete time-augmented form; RETHINK §4.4).**
 The time-augmented full signature determines a discrete path once its initial point is fixed.
