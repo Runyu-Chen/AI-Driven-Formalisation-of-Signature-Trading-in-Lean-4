@@ -930,6 +930,37 @@ axiom geomRoughPath_shuffle {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
     (huv : (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ ⌊p⌋₊) :
     pairL (shuffleSingle u v) (fun w => Φ a b w) = Φ a b u * Φ a b v
 
+/-- **Lemma A.8, general-functional form for geometric rough paths (audit 2026-08-07, U5).**
+The paper states A.8 for arbitrary finitely-supported functionals `ℓ₁, ℓ₂`; the axiom
+`geomRoughPath_shuffle` states it on basis words.  This corollary closes the gap by
+bilinearity: whenever every pair of supported words fits the level budget `⌊p⌋`,
+`⟨ℓ₁,Φ⟩·⟨ℓ₂,Φ⟩ = ⟨ℓ₁ ⧢ ℓ₂, Φ⟩`. -/
+theorem geomRoughPath_pairL_shuffleAlg {d : ℕ} {p : ℝ} (hp : 1 ≤ p) {s : Set ℝ}
+    (Φ : ℝ → ℝ → TensorAlg d) (hΦ : Φ ∈ GeomRoughPathOn p s)
+    {a b : ℝ} (ha : a ∈ s) (hb : b ∈ s) (hab : a ≤ b)
+    (l₁ l₂ : SigDual d)
+    (hbudget : ∀ u ∈ l₁.support, ∀ v ∈ l₂.support,
+      (FreeMonoid.toList u).length + (FreeMonoid.toList v).length ≤ ⌊p⌋₊) :
+    pairL l₁ (fun w => Φ a b w) * pairL l₂ (fun w => Φ a b w)
+      = pairL (shuffleAlg l₁ l₂) (fun w => Φ a b w) := by
+  have hA : pairL (shuffleAlg l₁ l₂) (fun w => Φ a b w)
+      = l₁.sum fun u ca => l₂.sum fun v cb =>
+        (ca * Φ a b u) * (cb * Φ a b v) := by
+    rw [shuffleAlg, pairL_finsuppSum]
+    refine Finsupp.sum_congr ?_; intro u hu
+    rw [pairL_finsuppSum]
+    refine Finsupp.sum_congr ?_; intro v hv
+    rw [pairL_smul,
+      geomRoughPath_shuffle hp Φ hΦ ha hb hab u v (hbudget u hu v hv)]
+    ring
+  have hB : pairL l₁ (fun w => Φ a b w) * pairL l₂ (fun w => Φ a b w)
+      = l₁.sum fun u ca => l₂.sum fun v cb =>
+        (ca * Φ a b u) * (cb * Φ a b v) := by
+    rw [pairL, pairL, Finsupp.sum_mul]
+    refine Finsupp.sum_congr ?_; intro u _
+    rw [Finsupp.mul_sum]
+  rw [hA, hB]
+
 /-- **Truncation triangle, leg 1 (audit 2026-08-07, U2).** Over the full window `(0, N)`
 the truncated iterated-integral signature IS the projected algebraic truncated signature:
 the paper's `𝕏^{≤M}` is one object, not two. -/
