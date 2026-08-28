@@ -1,5 +1,7 @@
 # AI-Driven Formalisation of Signature Trading in Lean 4
 
+[![Lean Action CI](https://github.com/Runyu-Chen/AI-Driven-Formalisation-of-Signature-Trading-in-Lean-4/actions/workflows/lean_action_ci.yml/badge.svg)](https://github.com/Runyu-Chen/AI-Driven-Formalisation-of-Signature-Trading-in-Lean-4/actions/workflows/lean_action_ci.yml)
+
 Companion repository for the MSc thesis **“AI-Driven Formalisation of Signature
 Trading in Lean 4”** (Runyu Chen). It contains a machine-checked Lean 4 /
 Mathlib formalisation of the core results of
